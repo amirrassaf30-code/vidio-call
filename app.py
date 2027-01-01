@@ -1,101 +1,186 @@
 
 import os
 import re
-import time
 import uuid
-import threading
+import time
+import hmac
+import hashlib
+import sqlite3
+import secrets
 from pathlib import Path
+from functools import wraps
 
-from flask import Flask, jsonify, request, send_from_directory, abort
+import yaml
+from flask import (
+    Flask, request, jsonify, session,
+    send_from_directory, abort
+)
 from werkzeug.utils import secure_filename
 
 BASE = Path(__file__).resolve().parent
 STATIC = BASE / "static"
 UPLOADS = BASE / "uploads"
+DATABASE = BASE / "database"
+
 UPLOADS.mkdir(exist_ok=True)
+DATABASE.mkdir(exist_ok=True)
+
+with open(BASE / "config.yaml", encoding="utf-8") as f:
+    CONFIG = yaml.safe_load(f) or {}
+
+MAX_FILE = int(CONFIG.get("max_file_mb", 25)) * 1024 * 1024
+DB_PATH = DATABASE / "connect.db"
+
+SECRET = os.environ.get("CONNECT_SECRET")
+if not SECRET:
+    raise RuntimeError(
+        "CONNECT_SECRET is missing. Set a permanent secret in run.bat."
+    )
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
-
-lock = threading.RLock()
-messages = []
-rooms = {}
-files = {}
-next_message_id = 1
-
-MAX_MESSAGES = 2000
-MAX_SIGNALS = 1500
-PEER_TIMEOUT = 20
+app.secret_key = SECRET
+app.config["MAX_CONTENT_LENGTH"] = MAX_FILE
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = (
+    os.environ.get("COOKIE_SECURE", "0") == "1"
+)
+app.config["PERMANENT_SESSION_LIFETIME"] = 60 * 60 * 24 * 30
 
 
-def clean_room(value):
-    value = re.sub(r"[^a-zA-Z0-9_-]", "", str(value))
-    return value[:32] or "main"
+def db():
+    conn = sqlite3.connect(DB_PATH, timeout=15)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
 
 
-def get_room(name):
-    name = clean_room(name)
-    if name not in rooms:
-        rooms[name] = {
-            "peers": {},
-            "signals": [],
-            "next_signal": 1
-        }
-    return rooms[name]
+def init_db():
+    with db() as con:
+        con.executescript("""
+        CREATE TABLE IF NOT EXISTS accounts (
+            id TEXT PRIMARY KEY,
+            code_hash TEXT UNIQUE NOT NULL,
+            name TEXT NOT NULL,
+            created_at INTEGER NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS conversations (
+            id TEXT PRIMARY KEY,
+            created_at INTEGER NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS members (
+            conversation_id TEXT NOT NULL,
+            account_id TEXT NOT NULL,
+            PRIMARY KEY (conversation_id, account_id),
+            FOREIGN KEY (conversation_id)
+                REFERENCES conversations(id) ON DELETE CASCADE,
+            FOREIGN KEY (account_id)
+                REFERENCES accounts(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            conversation_id TEXT NOT NULL,
+            sender_id TEXT NOT NULL,
+            type TEXT NOT NULL,
+            body TEXT,
+            file_id TEXT,
+            filename TEXT,
+            file_size INTEGER,
+            created_at INTEGER NOT NULL,
+            FOREIGN KEY (conversation_id)
+                REFERENCES conversations(id) ON DELETE CASCADE,
+            FOREIGN KEY (sender_id)
+                REFERENCES accounts(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_messages_conversation
+        ON messages(conversation_id, id);
+
+        CREATE TABLE IF NOT EXISTS login_attempts (
+            ip TEXT PRIMARY KEY,
+            count INTEGER NOT NULL,
+            first_attempt INTEGER NOT NULL
+        );
+        """)
+
+
+def code_digest(code):
+    return hmac.new(
+        SECRET.encode(),
+        code.encode(),
+        hashlib.sha256
+    ).hexdigest()
 
 
 def clean_name(value):
-    return "".join(
-        c for c in str(value or "Guest").strip()
-        if c.isprintable()
-    )[:24] or "Guest"
+    value = str(value or "").strip()
+    value = "".join(c for c in value if c.isprintable())
+    return value[:24] or "Guest"
 
 
-def add_message(data):
-    global next_message_id
-
-    item = {
-        "id": next_message_id,
-        "time": time.strftime("%H:%M"),
-        **data
-    }
-
-    next_message_id += 1
-    messages.append(item)
-
-    if len(messages) > MAX_MESSAGES:
-        del messages[:-MAX_MESSAGES]
-
-    return item
+def valid_code(code):
+    return bool(re.fullmatch(r"[0-9]{10}", str(code or "")))
 
 
-def ice_servers():
-    result = [
-        {"urls": "stun:stun.l.google.com:19302"},
-        {"urls": "stun:stun1.l.google.com:19302"}
-    ]
+def current_user():
+    account_id = session.get("account_id")
+    if not account_id:
+        return None
 
-    urls = os.environ.get("TURN_URLS", "").strip()
-    username = os.environ.get("TURN_USERNAME", "").strip()
-    credential = os.environ.get("TURN_CREDENTIAL", "").strip()
-
-    if urls and username and credential:
-        result.append({
-            "urls": [u.strip() for u in urls.split(",") if u.strip()],
-            "username": username,
-            "credential": credential
-        })
-
-    return result
+    with db() as con:
+        return con.execute(
+            "SELECT id, name, created_at FROM accounts WHERE id=?",
+            (account_id,)
+        ).fetchone()
 
 
-def remove_inactive(state):
-    now = time.time()
-    state["peers"] = {
-        pid: peer
-        for pid, peer in state["peers"].items()
-        if now - peer["last_seen"] < PEER_TIMEOUT
-    }
+def login_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not current_user():
+            return jsonify({"error": "Please login first."}), 401
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+def rate_limited():
+    ip = request.remote_addr or "unknown"
+    now = int(time.time())
+
+    with db() as con:
+        row = con.execute(
+            "SELECT count, first_attempt FROM login_attempts WHERE ip=?",
+            (ip,)
+        ).fetchone()
+
+        if row and now - row["first_attempt"] < 600:
+            if row["count"] >= 10:
+                return True
+
+            con.execute(
+                "UPDATE login_attempts SET count=count+1 WHERE ip=?",
+                (ip,)
+            )
+        else:
+            con.execute("""
+                INSERT INTO login_attempts(ip,count,first_attempt)
+                VALUES(?,?,?)
+                ON CONFLICT(ip) DO UPDATE SET
+                count=excluded.count,
+                first_attempt=excluded.first_attempt
+            """, (ip, 1, now))
+
+    return False
+
+
+def is_member(con, conversation_id, account_id):
+    return con.execute("""
+        SELECT 1 FROM members
+        WHERE conversation_id=? AND account_id=?
+    """, (conversation_id, account_id)).fetchone() is not None
 
 
 @app.get("/")
@@ -108,137 +193,365 @@ def health():
     return jsonify({"ok": True})
 
 
-@app.get("/api/config")
-def config():
-    return jsonify({"iceServers": ice_servers()})
+@app.post("/api/register")
+def register():
+    data = request.get_json(silent=True) or {}
+
+    code = str(data.get("code", ""))
+    name = clean_name(data.get("name"))
+
+    if not valid_code(code):
+        return jsonify({
+            "error": "Code must contain exactly 10 digits."
+        }), 400
+
+    if rate_limited():
+        return jsonify({
+            "error": "Too many attempts. Try later."
+        }), 429
+
+    account_id = uuid.uuid4().hex
+    digest = code_digest(code)
+
+    try:
+        with db() as con:
+            con.execute("""
+                INSERT INTO accounts(id,code_hash,name,created_at)
+                VALUES(?,?,?,?)
+            """, (account_id, digest, name, int(time.time())))
+    except sqlite3.IntegrityError:
+        return jsonify({
+            "error": "This code is already registered."
+        }), 409
+
+    session.clear()
+    session.permanent = True
+    session["account_id"] = account_id
+
+    return jsonify({
+        "ok": True,
+        "user": {
+            "id": account_id,
+            "name": name
+        }
+    }), 201
 
 
-@app.get("/api/messages")
-def get_messages():
-    room = clean_room(request.args.get("room", "main"))
+@app.post("/api/login")
+def login():
+    data = request.get_json(silent=True) or {}
+    code = str(data.get("code", ""))
+
+    if not valid_code(code):
+        return jsonify({"error": "Invalid code."}), 400
+
+    if rate_limited():
+        return jsonify({
+            "error": "Too many attempts. Try later."
+        }), 429
+
+    with db() as con:
+        user = con.execute("""
+            SELECT id, name FROM accounts WHERE code_hash=?
+        """, (code_digest(code),)).fetchone()
+
+    if not user:
+        return jsonify({"error": "Account not found."}), 401
+
+    session.clear()
+    session.permanent = True
+    session["account_id"] = user["id"]
+
+    return jsonify({
+        "ok": True,
+        "user": {
+            "id": user["id"],
+            "name": user["name"]
+        }
+    })
+
+
+@app.post("/api/logout")
+@login_required
+def logout():
+    session.clear()
+    return jsonify({"ok": True})
+
+
+@app.get("/api/me")
+def me():
+    user = current_user()
+
+    if not user:
+        return jsonify({"logged_in": False})
+
+    return jsonify({
+        "logged_in": True,
+        "user": {
+            "id": user["id"],
+            "name": user["name"]
+        }
+    })
+
+
+@app.post("/api/conversations")
+@login_required
+def create_conversation():
+    data = request.get_json(silent=True) or {}
+    code = str(data.get("code", ""))
+
+    if not valid_code(code):
+        return jsonify({"error": "Invalid 10-digit code."}), 400
+
+    me = current_user()
+
+    with db() as con:
+        target = con.execute(
+            "SELECT id, name FROM accounts WHERE code_hash=?",
+            (code_digest(code),)
+        ).fetchone()
+
+        if not target:
+            return jsonify({"error": "User not found."}), 404
+
+        if target["id"] == me["id"]:
+            return jsonify({
+                "error": "You cannot chat with yourself."
+            }), 400
+
+        existing = con.execute("""
+            SELECT c.id
+            FROM conversations c
+            JOIN members m1 ON m1.conversation_id=c.id
+            JOIN members m2 ON m2.conversation_id=c.id
+            WHERE m1.account_id=? AND m2.account_id=?
+            LIMIT 1
+        """, (me["id"], target["id"])).fetchone()
+
+        if existing:
+            return jsonify({
+                "ok": True,
+                "id": existing["id"],
+                "name": target["name"]
+            })
+
+        conversation_id = uuid.uuid4().hex
+
+        con.execute(
+            "INSERT INTO conversations(id,created_at) VALUES(?,?)",
+            (conversation_id, int(time.time()))
+        )
+
+        con.executemany("""
+            INSERT INTO members(conversation_id,account_id)
+            VALUES(?,?)
+        """, [
+            (conversation_id, me["id"]),
+            (conversation_id, target["id"])
+        ])
+
+    return jsonify({
+        "ok": True,
+        "id": conversation_id,
+        "name": target["name"]
+    }), 201
+
+
+@app.get("/api/conversations")
+@login_required
+def conversations():
+    me = current_user()
+
+    with db() as con:
+        rows = con.execute("""
+            SELECT
+                c.id,
+                a.name,
+                (SELECT body FROM messages
+                 WHERE conversation_id=c.id
+                 ORDER BY id DESC LIMIT 1) AS last_message,
+                (SELECT type FROM messages
+                 WHERE conversation_id=c.id
+                 ORDER BY id DESC LIMIT 1) AS last_type,
+                (SELECT created_at FROM messages
+                 WHERE conversation_id=c.id
+                 ORDER BY id DESC LIMIT 1) AS last_time
+            FROM conversations c
+            JOIN members mine
+                ON mine.conversation_id=c.id
+                AND mine.account_id=?
+            JOIN members other
+                ON other.conversation_id=c.id
+                AND other.account_id<>?
+            JOIN accounts a ON a.id=other.account_id
+            ORDER BY COALESCE(last_time,c.created_at) DESC
+        """, (me["id"], me["id"])).fetchall()
+
+    return jsonify({
+        "conversations": [dict(row) for row in rows]
+    })
+
+
+@app.get("/api/messages/<conversation_id>")
+@login_required
+def get_messages(conversation_id):
+    me = current_user()
 
     try:
         after = max(0, int(request.args.get("after", 0)))
     except ValueError:
         after = 0
 
-    with lock:
-        result = [
-            m for m in messages
-            if m["room"] == room and m["id"] > after
+    with db() as con:
+        if not is_member(con, conversation_id, me["id"]):
+            abort(404)
+
+        rows = con.execute("""
+            SELECT
+                m.id, m.sender_id, m.type, m.body,
+                m.file_id, m.filename, m.file_size, m.created_at,
+                a.name AS sender_name
+            FROM messages m
+            JOIN accounts a ON a.id=m.sender_id
+            WHERE m.conversation_id=? AND m.id>?
+            ORDER BY m.id ASC
+            LIMIT 200
+        """, (conversation_id, after)).fetchall()
+
+    return jsonify({
+        "messages": [
+            {
+                "id": r["id"],
+                "sender_id": r["sender_id"],
+                "sender_name": r["sender_name"],
+                "type": r["type"],
+                "body": r["body"],
+                "file_id": r["file_id"],
+                "filename": r["filename"],
+                "file_size": r["file_size"],
+                "time": time.strftime(
+                    "%H:%M",
+                    time.localtime(r["created_at"])
+                )
+            }
+            for r in rows
         ]
+    })
 
-    return jsonify({"messages": result})
 
-
-@app.post("/api/messages")
-def post_message():
+@app.post("/api/messages/<conversation_id>")
+@login_required
+def post_message(conversation_id):
+    me = current_user()
     data = request.get_json(silent=True) or {}
+    body = str(data.get("message", "")).strip()
 
-    room = clean_room(data.get("room", "main"))
-    name = clean_name(data.get("name"))
-    message = str(data.get("message", "")).strip()
-    sender = str(data.get("sender", ""))[:64]
+    if not body or len(body) > 10000:
+        return jsonify({"error": "Invalid message."}), 400
 
-    if not message:
-        return jsonify({"error": "Message is empty"}), 400
+    with db() as con:
+        if not is_member(con, conversation_id, me["id"]):
+            abort(404)
 
-    if len(message) > 10000:
-        return jsonify({"error": "Message is too long"}), 400
+        cur = con.execute("""
+            INSERT INTO messages(
+                conversation_id,sender_id,type,body,created_at
+            ) VALUES(?,?,?,?,?)
+        """, (
+            conversation_id,
+            me["id"],
+            "text",
+            body,
+            int(time.time())
+        ))
 
-    with lock:
-        item = add_message({
-            "type": "text",
-            "room": room,
-            "name": name,
-            "sender": sender,
-            "message": message
-        })
+        message_id = cur.lastrowid
 
-    return jsonify(item), 201
+    return jsonify({"ok": True, "id": message_id}), 201
 
 
-@app.post("/api/files")
-def upload_file():
+@app.post("/api/files/<conversation_id>")
+@login_required
+def upload_file(conversation_id):
+    me = current_user()
     uploaded = request.files.get("file")
 
     if not uploaded or not uploaded.filename:
-        return jsonify({"error": "No file selected"}), 400
+        return jsonify({"error": "No file selected."}), 400
 
-    original = uploaded.filename.replace("\\", "/").split("/")[-1]
-    original = original[:180]
+    filename = secure_filename(uploaded.filename)[:150]
 
-    if not original:
-        return jsonify({"error": "Invalid filename"}), 400
+    if not filename:
+        return jsonify({"error": "Invalid filename."}), 400
 
-    room = clean_room(request.form.get("room", "main"))
-    name = clean_name(request.form.get("name"))
-    sender = str(request.form.get("sender", ""))[:64]
+    with db() as con:
+        if not is_member(con, conversation_id, me["id"]):
+            abort(404)
 
     file_id = uuid.uuid4().hex
-    extension = re.sub(
-        r"[^a-zA-Z0-9.]",
-        "",
-        Path(secure_filename(original)).suffix
-    )[:12]
-
-    storage_name = file_id + extension
-    path = UPLOADS / storage_name
+    path = UPLOADS / file_id
 
     try:
         uploaded.save(path)
         size = path.stat().st_size
 
-        if not size:
+        if size <= 0 or size > MAX_FILE:
             path.unlink(missing_ok=True)
-            return jsonify({"error": "The file is empty"}), 400
+            return jsonify({"error": "Invalid file size."}), 400
 
-        if size > 25 * 1024 * 1024:
-            path.unlink(missing_ok=True)
-            return jsonify({"error": "Maximum file size is 25 MB"}), 413
+        with db() as con:
+            cur = con.execute("""
+                INSERT INTO messages(
+                    conversation_id,sender_id,type,
+                    file_id,filename,file_size,created_at
+                ) VALUES(?,?,?,?,?,?,?)
+            """, (
+                conversation_id,
+                me["id"],
+                "file",
+                file_id,
+                filename,
+                size,
+                int(time.time())
+            ))
 
-        with lock:
-            files[file_id] = {
-                "storage_name": storage_name,
-                "filename": original
-            }
-
-            item = add_message({
-                "type": "file",
-                "room": room,
-                "name": name,
-                "sender": sender,
-                "file_id": file_id,
-                "filename": original,
-                "size": size
-            })
-
-        return jsonify(item), 201
+            message_id = cur.lastrowid
 
     except Exception:
         path.unlink(missing_ok=True)
-        app.logger.exception("Upload failed")
-        return jsonify({"error": "File upload failed"}), 500
+        app.logger.exception("File upload failed")
+        return jsonify({"error": "Upload failed."}), 500
+
+    return jsonify({"ok": True, "id": message_id}), 201
 
 
 @app.get("/api/files/<file_id>")
+@login_required
 def download_file(file_id):
-    with lock:
-        info = files.get(file_id)
+    me = current_user()
 
-    if not info:
+    with db() as con:
+        row = con.execute("""
+            SELECT m.filename
+            FROM messages m
+            JOIN members mem
+                ON mem.conversation_id=m.conversation_id
+            WHERE m.file_id=? AND mem.account_id=?
+        """, (file_id, me["id"])).fetchone()
+
+    if not row:
         abort(404)
 
-    path = UPLOADS / info["storage_name"]
+    path = UPLOADS / file_id
 
     if not path.is_file():
         abort(404)
 
     response = send_from_directory(
         UPLOADS,
-        info["storage_name"],
+        file_id,
         as_attachment=True,
-        download_name=info["filename"],
+        download_name=row["filename"],
         mimetype="application/octet-stream"
     )
 
@@ -246,121 +559,17 @@ def download_file(file_id):
     return response
 
 
-@app.post("/api/call/<room_name>/join")
-def join_call(room_name):
-    data = request.get_json(silent=True) or {}
-
-    peer_id = str(data.get("peer_id", ""))[:64]
-    name = clean_name(data.get("name"))
-
-    if not peer_id:
-        return jsonify({"error": "Invalid peer"}), 400
-
-    with lock:
-        state = get_room(room_name)
-        remove_inactive(state)
-
-        state["peers"][peer_id] = {
-            "name": name,
-            "last_seen": time.time()
-        }
-
-        peers = [
-            {"id": pid, "name": peer["name"]}
-            for pid, peer in state["peers"].items()
-            if pid != peer_id
-        ]
-
-        count = len(state["peers"])
-
-    return jsonify({
-        "peers": peers,
-        "online": count
-    })
-
-
-@app.post("/api/call/<room_name>/signal")
-def send_signal(room_name):
-    data = request.get_json(silent=True) or {}
-
-    sender = str(data.get("from", ""))[:64]
-    target = str(data.get("to", ""))[:64]
-    signal_type = data.get("type")
-
-    if not sender or not target:
-        return jsonify({"error": "Invalid peer IDs"}), 400
-
-    if signal_type not in ("offer", "answer", "candidate"):
-        return jsonify({"error": "Invalid signal type"}), 400
-
-    if data.get("data") is None:
-        return jsonify({"error": "Missing signal data"}), 400
-
-    with lock:
-        state = get_room(room_name)
-        remove_inactive(state)
-
-        if sender not in state["peers"] or target not in state["peers"]:
-            return jsonify({"error": "Peer is not in the room"}), 409
-
-        signal = {
-            "id": state["next_signal"],
-            "from": sender,
-            "to": target,
-            "type": signal_type,
-            "data": data["data"]
-        }
-
-        state["next_signal"] += 1
-        state["signals"].append(signal)
-
-        if len(state["signals"]) > MAX_SIGNALS:
-            state["signals"] = state["signals"][-MAX_SIGNALS:]
-
-    return jsonify({"ok": True}), 201
-
-
-@app.get("/api/call/<room_name>/signal")
-def receive_signal(room_name):
-    peer_id = request.args.get("peer_id", "")[:64]
-
-    try:
-        after = max(0, int(request.args.get("after", 0)))
-    except ValueError:
-        after = 0
-
-    with lock:
-        state = get_room(room_name)
-
-        result = [
-            signal for signal in state["signals"]
-            if signal["to"] == peer_id and signal["id"] > after
-        ]
-
-    return jsonify({"signals": result})
-
-
-@app.post("/api/call/<room_name>/leave")
-def leave_call(room_name):
-    data = request.get_json(silent=True) or {}
-    peer_id = str(data.get("peer_id", ""))[:64]
-
-    with lock:
-        state = get_room(room_name)
-        state["peers"].pop(peer_id, None)
-
-        state["signals"] = [
-            signal for signal in state["signals"]
-            if signal["from"] != peer_id and signal["to"] != peer_id
-        ]
-
-    return jsonify({"ok": True})
+@app.errorhandler(404)
+def not_found(error):
+    return jsonify({"error": "Not found."}), 404
 
 
 @app.errorhandler(413)
 def too_large(error):
-    return jsonify({"error": "Maximum file size is 25 MB"}), 413
+    return jsonify({"error": "File is too large."}), 413
 
+
+init_db()
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8765"))
