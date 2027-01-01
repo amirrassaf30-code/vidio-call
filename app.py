@@ -1,3 +1,4 @@
+
 import os
 import time
 import threading
@@ -7,28 +8,33 @@ from flask import Flask, jsonify, request, send_from_directory
 
 app = Flask(__name__)
 
-lock = threading.Lock()
+lock = threading.RLock()
 
 messages = []
 next_message_id = 1
 
 rooms = {}
+
 MAX_MESSAGES = 1000
+PEER_TIMEOUT = 18
 
 
-def get_room(room):
-    room = re.sub(r"[^a-zA-Z0-9_-]", "", room)[:32]
-    if not room:
-        room = "main"
+def clean_room(value):
+    value = re.sub(r"[^a-zA-Z0-9_-]", "", str(value))
+    return value[:32] or "main"
 
-    if room not in rooms:
-        rooms[room] = {
+
+def get_room(name):
+    name = clean_room(name)
+
+    if name not in rooms:
+        rooms[name] = {
             "peers": {},
             "signals": [],
             "next_signal": 1
         }
 
-    return room, rooms[room]
+    return rooms[name]
 
 
 @app.route("/")
@@ -44,7 +50,7 @@ def health():
 @app.route("/api/messages", methods=["GET"])
 def get_messages():
     try:
-        after = max(0, int(request.args.get("after", 0)))
+        after = int(request.args.get("after", 0))
     except ValueError:
         after = 0
 
@@ -63,8 +69,8 @@ def post_message():
 
     data = request.get_json(silent=True) or {}
 
-    name = str(data.get("name", "کاربر")).strip()[:24]
-    message = str(data.get("message", "")).strip()[:2000]
+    name = str(data.get("name", "کاربر"))[:24].strip()
+    message = str(data.get("message", ""))[:2000].strip()
 
     if not message:
         return jsonify({"error": "empty message"}), 400
@@ -86,7 +92,7 @@ def post_message():
     return jsonify(item), 201
 
 
-# ثبت حضور کاربران در اتاق تماس
+# ثبت حضور کاربران، حتی قبل از شروع تماس
 @app.route("/api/call/<room>/join", methods=["POST"])
 def join_call(room):
 
@@ -99,20 +105,19 @@ def join_call(room):
         return jsonify({"error": "peer_id required"}), 400
 
     with lock:
-        room, state = get_room(room)
 
+        state = get_room(room)
         now = time.time()
+
+        state["peers"] = {
+            pid: peer
+            for pid, peer in state["peers"].items()
+            if now - peer["last_seen"] < PEER_TIMEOUT
+        }
 
         state["peers"][peer_id] = {
             "name": name,
             "last_seen": now
-        }
-
-        # حذف کاربران غیرفعال
-        state["peers"] = {
-            pid: peer
-            for pid, peer in state["peers"].items()
-            if now - peer["last_seen"] < 20
         }
 
         peers = [
@@ -124,10 +129,13 @@ def join_call(room):
             if pid != peer_id
         ]
 
-    return jsonify({"peers": peers})
+    return jsonify({
+        "peers": peers,
+        "online": len(peers) + 1
+    })
 
 
-# ارسال سیگنال WebRTC
+# ارسال سیگنال
 @app.route("/api/call/<room>/signal", methods=["POST"])
 def send_signal(room):
 
@@ -135,7 +143,7 @@ def send_signal(room):
 
     sender = str(data.get("from", ""))[:64]
     target = str(data.get("to", ""))[:64]
-    signal_type = str(data.get("type", ""))
+    signal_type = data.get("type")
 
     if not sender or not target:
         return jsonify({"error": "invalid peers"}), 400
@@ -145,7 +153,7 @@ def send_signal(room):
 
     with lock:
 
-        room, state = get_room(room)
+        state = get_room(room)
 
         signal = {
             "id": state["next_signal"],
@@ -156,7 +164,6 @@ def send_signal(room):
         }
 
         state["next_signal"] += 1
-
         state["signals"].append(signal)
 
         if len(state["signals"]) > 1000:
@@ -178,7 +185,7 @@ def receive_signal(room):
 
     with lock:
 
-        room, state = get_room(room)
+        state = get_room(room)
 
         result = [
             signal
@@ -190,7 +197,7 @@ def receive_signal(room):
     return jsonify({"signals": result})
 
 
-# خروج از تماس
+# خروج از اتاق
 @app.route("/api/call/<room>/leave", methods=["POST"])
 def leave_call(room):
 
@@ -199,9 +206,16 @@ def leave_call(room):
 
     with lock:
 
-        room, state = get_room(room)
+        state = get_room(room)
 
         state["peers"].pop(peer_id, None)
+
+        state["signals"] = [
+            signal
+            for signal in state["signals"]
+            if signal["from"] != peer_id
+            and signal["to"] != peer_id
+        ]
 
     return jsonify({"ok": True})
 
