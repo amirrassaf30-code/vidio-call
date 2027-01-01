@@ -25,7 +25,7 @@ DATABASE = BASE / "database"
 UPLOADS.mkdir(exist_ok=True)
 DATABASE.mkdir(exist_ok=True)
 
-with open(BASE / "config.yaml", encoding="utf-8") as f:
+with open(BASE / "render.yaml", encoding="utf-8") as f:
     CONFIG = yaml.safe_load(f) or {}
 
 MAX_FILE = int(CONFIG.get("max_file_mb", 25)) * 1024 * 1024
