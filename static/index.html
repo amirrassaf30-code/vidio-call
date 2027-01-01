@@ -1,529 +1,42 @@
-<!DOCTYPE html>
-<html lang="fa" dir="rtl">
-
-<head>
-<meta charset="UTF-8">
-
-<meta name="viewport"
-content="width=device-width, initial-scale=1.0">
-
-<meta name="theme-color" content="#101827">
-
-<title>Online Chat & Video Call</title>
-
-<style>
-
-* {
-    box-sizing: border-box;
-}
-
-body {
-    margin: 0;
-    background: #0b1220;
-    color: white;
-    font-family: Tahoma, Arial, sans-serif;
-    min-height: 100vh;
-    padding: 15px;
-}
-
-.app {
-    max-width: 850px;
-    height: 95vh;
-    min-height: 550px;
-    margin: auto;
-    background: #121d30;
-    border: 1px solid #26354d;
-    border-radius: 20px;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-
-header {
-    padding: 18px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 1px solid #26354d;
-}
-
-h1 {
-    font-size: 19px;
-    margin: 0 0 8px;
-}
-
-.status {
-    font-size: 12px;
-    color: #6ee7b7;
-}
-
-.setup {
-    padding: 12px;
-    display: flex;
-    gap: 10px;
-    border-bottom: 1px solid #26354d;
-}
-
-input {
-    min-width: 0;
-    background: #0b1424;
-    color: white;
-    border: 1px solid #26354d;
-    padding: 12px;
-    border-radius: 10px;
-    font-family: Tahoma;
-}
-
-.setup input {
-    flex: 1;
-}
-
-.tabs {
-    display: flex;
-    gap: 8px;
-    padding: 12px;
-}
-
-button {
-    border: none;
-    border-radius: 10px;
-    padding: 11px 16px;
-    font-family: Tahoma;
-    font-weight: bold;
-    cursor: pointer;
-}
-
-.tab {
-    flex: 1;
-    background: #24344d;
-    color: white;
-}
-
-.tab.active {
-    background: #6ee7b7;
-    color: #06251b;
-}
-
-.panel {
-    display: none;
-    flex: 1;
-    min-height: 0;
-    flex-direction: column;
-}
-
-.panel.active {
-    display: flex;
-}
-
-/* CHAT */
-
-.messages {
-    flex: 1;
-    overflow-y: auto;
-    padding: 15px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.msg {
-    max-width: 85%;
-    align-self: flex-start;
-    background: #1b2a42;
-    border: 1px solid #2a3c58;
-    padding: 12px;
-    border-radius: 13px;
-    overflow-wrap: anywhere;
-}
-
-.msg.mine {
-    align-self: flex-end;
-    background: #174338;
-}
-
-.meta {
-    color: #6ee7b7;
-    font-size: 11px;
-    margin-bottom: 7px;
-}
-
-.body {
-    white-space: pre-wrap;
-    line-height: 1.8;
-    font-size: 14px;
-}
-
-.chat-form {
-    display: flex;
-    gap: 10px;
-    padding: 12px;
-    border-top: 1px solid #26354d;
-}
-
-.chat-form input {
-    flex: 1;
-}
-
-.send {
-    background: #6ee7b7;
-    color: #06251b;
-}
-
-/* VIDEO */
-
-.video-area {
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    flex: 1;
-    min-height: 0;
-}
-
-.video-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    flex: 1;
-    min-height: 180px;
-}
-
-.video-card {
-    background: #080e19;
-    border: 1px solid #30415c;
-    border-radius: 15px;
-    position: relative;
-    overflow: hidden;
-    min-height: 180px;
-}
-
-.video-card video {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    position: absolute;
-    inset: 0;
-    background: #080e19;
-}
-
-.video-name {
-    position: absolute;
-    bottom: 10px;
-    right: 10px;
-    background: #0009;
-    padding: 7px 10px;
-    border-radius: 8px;
-    font-size: 12px;
-    z-index: 2;
-}
-
-.video-controls {
-    display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 9px;
-}
-
-.control {
-    background: #263750;
-    color: white;
-}
-
-.control.start {
-    background: #6ee7b7;
-    color: #06251b;
-}
-
-.control.end {
-    background: #e05252;
-    color: white;
-}
-
-.control.off {
-    background: #a34c4c;
-}
-
-.call-status {
-    text-align: center;
-    color: #91a0b8;
-    font-size: 12px;
-    padding: 8px;
-}
-
-footer {
-    text-align: center;
-    color: #91a0b8;
-    font-size: 11px;
-    padding: 10px;
-}
-
-@media(max-width:520px) {
-
-    .app {
-        height: 95vh;
-    }
-
-    .video-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .video-card {
-        min-height: 150px;
-    }
-
-    .setup {
-        flex-wrap: wrap;
-    }
-
-}
-
-</style>
-
-</head>
-
-<body>
-
-<main class="app">
-
-<header>
-
-<div>
-
-<h1>🌐 Online Chat</h1>
-
-<div style="font-size:12px;color:#91a0b8">
-چت متنی و تماس تصویری
-</div>
-
-</div>
-
-<div class="status" id="status">
-● متصل
-</div>
-
-</header>
-
-
-<div class="setup">
-
-<input
-id="name"
-placeholder="نام شما"
-maxlength="24"
->
-
-<input
-id="room"
-placeholder="کد اتاق"
-value="main"
-maxlength="32"
->
-
-</div>
-
-
-<div class="tabs">
-
-<button class="tab active"
-onclick="showTab('chat',this)">
-💬 چت
-</button>
-
-<button class="tab"
-onclick="showTab('video',this)">
-📹 تماس تصویری
-</button>
-
-</div>
-
-
-<!-- CHAT PANEL -->
-
-<section id="chat" class="panel active">
-
-<div class="messages" id="messages">
-
-<div id="empty"
-style="margin:auto;color:#91a0b8">
-هنوز پیامی ارسال نشده است.
-</div>
-
-</div>
-
-<form class="chat-form" id="chatForm">
-
-<input
-id="message"
-placeholder="پیام خود را بنویسید..."
-maxlength="2000"
->
-
-<button class="send">
-ارسال
-</button>
-
-</form>
-
-</section>
-
-
-<!-- VIDEO PANEL -->
-
-<section id="video" class="panel">
-
-<div class="video-area">
-
-<div class="call-status" id="callStatus">
-برای شروع تماس، دکمه شروع تماس را بزنید.
-</div>
-
-<div class="video-grid">
-
-<div class="video-card">
-
-<video
-id="localVideo"
-autoplay
-muted
-playsinline>
-</video>
-
-<div class="video-name">
-دوربین شما
-</div>
-
-</div>
-
-
-<div class="video-card">
-
-<video
-id="remoteVideo"
-autoplay
-playsinline>
-</video>
-
-<div class="video-name">
-طرف مقابل
-</div>
-
-</div>
-
-</div>
-
-
-<div class="video-controls">
-
-<button
-class="control start"
-id="startCall">
-📹 شروع تماس
-</button>
-
-<button
-class="control"
-id="cameraBtn"
-disabled>
-📷 دوربین
-</button>
-
-<button
-class="control"
-id="micBtn"
-disabled>
-🎤 میکروفون
-</button>
-
-<button
-class="control end"
-id="endCall"
-disabled>
-📞 قطع تماس
-</button>
-
-</div>
-
-</div>
-
-</section>
-
-
-<footer>
-برای تماس، هر دو نفر باید وارد یک کد اتاق یکسان شوند.
-</footer>
-
-</main>
-
-
-<script>
 
 const $ = id => document.getElementById(id);
 
 let lastMessageId = 0;
-
-let peerId = "";
+let peerId = crypto.randomUUID();
 
 let localStream = null;
-
 let connections = {};
-
 let offered = new Set();
-
-let signalAfter = 0;
-
-let callActive = false;
-
-let signalTimer = null;
-
-let presenceTimer = null;
-
 let candidateQueues = {};
 
+let signalAfter = 0;
+let callActive = false;
+let presenceActive = true;
+
+let signalTimer = null;
+let presenceTimer = null;
 
 $("name").value =
-localStorage.getItem("online-chat-name") || "";
-
-
-function showTab(id, button) {
-
-    document.querySelectorAll(".panel")
-        .forEach(p => p.classList.remove("active"));
-
-    document.querySelectorAll(".tab")
-        .forEach(b => b.classList.remove("active"));
-
-    $(id).classList.add("active");
-
-    button.classList.add("active");
-
-}
-
-
-function getRoom() {
-
-    return $("room").value
-        .trim()
-        .replace(/[^a-zA-Z0-9_-]/g, "")
-        .slice(0, 32) || "main";
-
-}
+    localStorage.getItem("online-chat-name") || "";
 
 
 function getName() {
-
     return $("name").value.trim() || "کاربر";
+}
 
+function getRoom() {
+    return $("room").value.trim()
+        .replace(/[^a-zA-Z0-9_-]/g, "")
+        .slice(0, 32) || "main";
 }
 
 
 /* CHAT */
 
 function addMessage(m) {
-
     $("empty")?.remove();
 
     const el = document.createElement("div");
-
     el.className = "msg";
 
     if (m.name === getName()) {
@@ -531,130 +44,191 @@ function addMessage(m) {
     }
 
     const meta = document.createElement("div");
-
     meta.className = "meta";
-
     meta.textContent = m.name + " • " + m.time;
 
     const body = document.createElement("div");
-
     body.className = "body";
-
     body.textContent = m.message;
 
     el.append(meta, body);
-
     $("messages").appendChild(el);
-
-    $("messages").scrollTop =
-        $("messages").scrollHeight;
-
+    $("messages").scrollTop = $("messages").scrollHeight;
 }
 
-
 async function receiveMessages() {
-
     try {
-
-        const response = await fetch(
+        const r = await fetch(
             "/api/messages?after=" + lastMessageId
         );
 
-        if (!response.ok) throw Error();
+        if (!r.ok) throw Error();
 
-        const data = await response.json();
+        const data = await r.json();
 
         data.messages.forEach(m => {
-
             addMessage(m);
-
-            lastMessageId = Math.max(
-                lastMessageId,
-                m.id
-            );
-
+            lastMessageId = Math.max(lastMessageId, m.id);
         });
 
-        $("status").textContent = "● متصل";
-
-    } catch {
-
-        $("status").textContent = "● قطع ارتباط";
-
+    } catch (e) {
+        console.error(e);
     }
-
 }
 
-
 $("chatForm").addEventListener("submit", async e => {
-
     e.preventDefault();
 
     const message = $("message").value.trim();
-
     if (!message) return;
 
     const name = getName();
 
     try {
+        const r = await fetch("/api/messages", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({name, message})
+        });
 
-        const response = await fetch(
-            "/api/messages",
+        if (!r.ok) throw Error();
+
+        const item = await r.json();
+
+        addMessage(item);
+        lastMessageId = Math.max(lastMessageId, item.id);
+
+        $("message").value = "";
+
+        localStorage.setItem("online-chat-name", name);
+
+    } catch {
+        alert("ارسال پیام ناموفق بود.");
+    }
+});
+
+
+/* PRESENCE */
+
+async function heartbeat() {
+    if (!presenceActive) return;
+
+    try {
+        const r = await fetch(
+            `/api/call/${getRoom()}/join`,
             {
                 method: "POST",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
+                headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({
-                    name,
-                    message
+                    peer_id: peerId,
+                    name: getName()
                 })
             }
         );
 
-        if (!response.ok) throw Error();
+        if (!r.ok) throw Error();
 
-        const result = await response.json();
+        const data = await r.json();
 
-        addMessage(result);
+        const count = data.online;
 
-        lastMessageId = Math.max(
-            lastMessageId,
-            result.id
-        );
+        $("status").textContent =
+            "● " + count + " کاربر آنلاین";
 
-        $("message").value = "";
+        if (!callActive) return;
 
-        localStorage.setItem(
-            "online-chat-name",
-            name
-        );
+        for (const peer of data.peers) {
+            if (!localStream) continue;
 
-    } catch {
+            createPeer(peer.id);
 
-        alert("ارسال پیام ناموفق بود.");
+            // فقط یک دستگاه تماس را آغاز می‌کند
+            if (peerId < peer.id) {
+                await createOffer(peer.id);
+            }
+        }
 
+        if (data.peers.length === 0) {
+            $("callStatus").textContent =
+                "در انتظار نفر دوم...";
+        }
+
+    } catch (e) {
+        $("status").textContent = "● اتصال ناموفق";
+        console.error(e);
+    }
+}
+
+
+/* WEBRTC */
+
+function createPeer(target) {
+
+    if (connections[target]) {
+        return connections[target];
     }
 
-});
+    const pc = new RTCPeerConnection({
+        iceServers: [
+            {urls: "stun:stun.l.google.com:19302"},
+            {urls: "stun:stun1.l.google.com:19302"}
+        ]
+    });
 
+    connections[target] = pc;
+    candidateQueues[target] = [];
 
-/* VIDEO CALL */
+    localStream.getTracks().forEach(track => {
+        pc.addTrack(track, localStream);
+    });
+
+    pc.onicecandidate = event => {
+        if (event.candidate) {
+            sendSignal(
+                target,
+                "candidate",
+                event.candidate
+            );
+        }
+    };
+
+    pc.ontrack = event => {
+        $("remoteVideo").srcObject = event.streams[0];
+
+        $("callStatus").textContent =
+            "تماس تصویری برقرار شد.";
+    };
+
+    pc.onconnectionstatechange = () => {
+        const state = pc.connectionState;
+
+        if (state === "connected") {
+            $("callStatus").textContent =
+                "تماس تصویری برقرار است.";
+        }
+
+        if (state === "failed") {
+            $("callStatus").textContent =
+                "اتصال ناموفق؛ ممکن است TURN لازم باشد.";
+        }
+
+        if (state === "disconnected") {
+            $("callStatus").textContent =
+                "ارتباط تصویری ناپایدار است.";
+        }
+    };
+
+    return pc;
+}
 
 
 async function sendSignal(target, type, data) {
 
-    await fetch(
+    const r = await fetch(
         `/api/call/${getRoom()}/signal`,
         {
             method: "POST",
-
-            headers: {
-                "Content-Type": "application/json"
-            },
-
+            headers: {"Content-Type": "application/json"},
             body: JSON.stringify({
                 from: peerId,
                 to: target,
@@ -664,115 +238,9 @@ async function sendSignal(target, type, data) {
         }
     );
 
-}
-
-
-function createPeer(target) {
-
-    if (connections[target]) {
-        return connections[target];
+    if (!r.ok) {
+        throw Error("Signal sending failed");
     }
-
-    const pc = new RTCPeerConnection({
-
-        iceServers: [
-            {
-                urls: "stun:stun.l.google.com:19302"
-            },
-            {
-                urls: "stun:stun1.l.google.com:19302"
-            }
-        ]
-
-    });
-
-    connections[target] = pc;
-
-    candidateQueues[target] = [];
-
-    localStream.getTracks().forEach(track => {
-
-        pc.addTrack(track, localStream);
-
-    });
-
-
-    pc.onicecandidate = event => {
-
-        if (event.candidate) {
-
-            sendSignal(
-                target,
-                "candidate",
-                event.candidate
-            );
-
-        }
-
-    };
-
-
-    pc.ontrack = event => {
-
-        $("remoteVideo").srcObject =
-            event.streams[0];
-
-        $("callStatus").textContent =
-            "تماس تصویری برقرار شد.";
-
-    };
-
-
-    pc.onconnectionstatechange = () => {
-
-        if (pc.connectionState === "connected") {
-
-            $("callStatus").textContent =
-                "تماس تصویری برقرار است.";
-
-        }
-
-        if (
-            pc.connectionState === "failed" ||
-            pc.connectionState === "disconnected"
-        ) {
-
-            $("callStatus").textContent =
-                "ارتباط تصویری قطع شده یا مشکل دارد.";
-
-        }
-
-    };
-
-    return pc;
-
-}
-
-
-async function flushCandidates(target) {
-
-    const pc = connections[target];
-
-    const queue = candidateQueues[target] || [];
-
-    while (queue.length) {
-
-        const candidate = queue.shift();
-
-        try {
-
-            await pc.addIceCandidate(
-                new RTCIceCandidate(candidate)
-            );
-
-        } catch (error) {
-
-            console.error(error);
-
-        }
-
-    }
-
 }
 
 
@@ -780,12 +248,13 @@ async function createOffer(target) {
 
     if (offered.has(target)) return;
 
+    const pc = createPeer(target);
+
+    if (pc.signalingState !== "stable") return;
+
     offered.add(target);
 
     try {
-
-        const pc = createPeer(target);
-
         const offer = await pc.createOffer();
 
         await pc.setLocalDescription(offer);
@@ -797,16 +266,34 @@ async function createOffer(target) {
         );
 
         $("callStatus").textContent =
-            "در انتظار پاسخ طرف مقابل...";
+            "در حال برقراری تماس...";
 
-    } catch (error) {
-
-        console.error(error);
-
+    } catch (e) {
         offered.delete(target);
-
+        console.error(e);
     }
+}
 
+
+async function flushCandidates(target) {
+
+    const pc = connections[target];
+
+    if (!pc || !pc.remoteDescription) return;
+
+    const queue = candidateQueues[target] || [];
+
+    while (queue.length) {
+        const candidate = queue.shift();
+
+        try {
+            await pc.addIceCandidate(
+                new RTCIceCandidate(candidate)
+            );
+        } catch (e) {
+            console.error(e);
+        }
+    }
 }
 
 
@@ -817,6 +304,10 @@ async function handleSignal(signal) {
     const pc = createPeer(target);
 
     if (signal.type === "offer") {
+
+        if (pc.signalingState !== "stable") {
+            return;
+        }
 
         await pc.setRemoteDescription(
             new RTCSessionDescription(signal.data)
@@ -833,48 +324,35 @@ async function handleSignal(signal) {
             "answer",
             pc.localDescription
         );
-
-        $("callStatus").textContent =
-            "در حال برقراری تماس...";
-
     }
 
-
     else if (signal.type === "answer") {
+
+        if (pc.signalingState !== "have-local-offer") {
+            return;
+        }
 
         await pc.setRemoteDescription(
             new RTCSessionDescription(signal.data)
         );
 
         await flushCandidates(target);
-
     }
-
 
     else if (signal.type === "candidate") {
 
         if (pc.remoteDescription) {
 
-            try {
-
-                await pc.addIceCandidate(
-                    new RTCIceCandidate(signal.data)
-                );
-
-            } catch (error) {
-
-                console.error(error);
-
-            }
+            await pc.addIceCandidate(
+                new RTCIceCandidate(signal.data)
+            );
 
         } else {
 
             candidateQueues[target].push(signal.data);
 
         }
-
     }
-
 }
 
 
@@ -884,13 +362,13 @@ async function pollSignals() {
 
     try {
 
-        const response = await fetch(
+        const r = await fetch(
             `/api/call/${getRoom()}/signal?peer_id=${encodeURIComponent(peerId)}&after=${signalAfter}`
         );
 
-        if (!response.ok) throw Error();
+        if (!r.ok) throw Error();
 
-        const data = await response.json();
+        const data = await r.json();
 
         for (const signal of data.signals) {
 
@@ -900,75 +378,11 @@ async function pollSignals() {
             );
 
             await handleSignal(signal);
-
         }
 
-    } catch (error) {
-
-        console.error(error);
-
+    } catch (e) {
+        console.error(e);
     }
-
-}
-
-
-async function heartbeat() {
-
-    if (!callActive) return;
-
-    try {
-
-        const response = await fetch(
-            `/api/call/${getRoom()}/join`,
-            {
-                method: "POST",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-                    peer_id: peerId,
-                    name: getName()
-                })
-            }
-        );
-
-        if (!response.ok) throw Error();
-
-        const data = await response.json();
-
-        const peers = data.peers;
-
-        if (peers.length === 0) {
-
-            $("callStatus").textContent =
-                "در انتظار ورود نفر دوم...";
-
-        }
-
-        for (const peer of peers) {
-
-            createPeer(peer.id);
-
-            // فقط یک نفر پیشنهاد تماس می‌فرستد
-            if (peerId < peer.id) {
-
-                await createOffer(peer.id);
-
-            }
-
-        }
-
-    } catch (error) {
-
-        console.error(error);
-
-        $("callStatus").textContent =
-            "ارتباط با سرور برقرار نیست.";
-
-    }
-
 }
 
 
@@ -981,60 +395,39 @@ $("startCall").onclick = async () => {
     try {
 
         $("callStatus").textContent =
-            "در حال دریافت دسترسی دوربین و میکروفون...";
+            "در حال دریافت مجوز دوربین...";
 
-        localStream = await navigator.mediaDevices.getUserMedia({
-
-            video: {
-                facingMode: "user"
-            },
-
-            audio: true
-
-        });
+        localStream =
+            await navigator.mediaDevices.getUserMedia({
+                video: true,
+                audio: true
+            });
 
         $("localVideo").srcObject = localStream;
-
-        peerId = crypto.randomUUID();
 
         callActive = true;
 
         $("startCall").disabled = true;
-
         $("endCall").disabled = false;
-
         $("cameraBtn").disabled = false;
-
         $("micBtn").disabled = false;
 
         $("callStatus").textContent =
-            "دوربین آماده است؛ در انتظار نفر دوم...";
+            "دوربین فعال است؛ در انتظار طرف مقابل...";
 
-        signalTimer = setInterval(
-            pollSignals,
-            700
-        );
+        await heartbeat();
 
-        presenceTimer = setInterval(
-            heartbeat,
-            2500
-        );
+        signalTimer = setInterval(pollSignals, 700);
 
-        heartbeat();
+    } catch (e) {
 
-    } catch (error) {
-
-        console.error(error);
+        console.error(e);
 
         alert(
-            "دسترسی دوربین یا میکروفون داده نشد. مجوزهای مرورگر را بررسی کن."
+            "دسترسی دوربین یا میکروفون ممکن نیست. مجوزهای مرورگر را بررسی کن."
         );
 
-        $("callStatus").textContent =
-            "دسترسی دوربین یا میکروفون ناموفق بود.";
-
     }
-
 };
 
 
@@ -1046,17 +439,10 @@ $("cameraBtn").onclick = () => {
 
     const track = localStream.getVideoTracks()[0];
 
-    if (!track) return;
-
     track.enabled = !track.enabled;
 
     $("cameraBtn").textContent =
         track.enabled ? "📷 دوربین" : "🚫 دوربین خاموش";
-
-    $("cameraBtn").classList.toggle(
-        "off",
-        !track.enabled
-    );
 
 };
 
@@ -1069,17 +455,10 @@ $("micBtn").onclick = () => {
 
     const track = localStream.getAudioTracks()[0];
 
-    if (!track) return;
-
     track.enabled = !track.enabled;
 
     $("micBtn").textContent =
         track.enabled ? "🎤 میکروفون" : "🔇 میکروفون خاموش";
-
-    $("micBtn").classList.toggle(
-        "off",
-        !track.enabled
-    );
 
 };
 
@@ -1088,92 +467,59 @@ $("micBtn").onclick = () => {
 
 async function endCall() {
 
-    if (!callActive) return;
-
     callActive = false;
 
     clearInterval(signalTimer);
 
-    clearInterval(presenceTimer);
-
-    try {
-
-        await fetch(
-            `/api/call/${getRoom()}/leave`,
-            {
-                method: "POST",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-                    peer_id: peerId
-                })
-            }
-        );
-
-    } catch (error) {
-
-        console.error(error);
-
-    }
-
-    Object.values(connections).forEach(pc => {
-
-        pc.close();
-
-    });
+    Object.values(connections).forEach(pc => pc.close());
 
     connections = {};
-
     offered.clear();
-
     candidateQueues = {};
 
     if (localStream) {
-
-        localStream.getTracks().forEach(track => {
-            track.stop();
-        });
-
+        localStream.getTracks().forEach(track => track.stop());
     }
 
     localStream = null;
 
     $("localVideo").srcObject = null;
-
     $("remoteVideo").srcObject = null;
 
     $("startCall").disabled = false;
-
     $("endCall").disabled = true;
-
     $("cameraBtn").disabled = true;
-
     $("micBtn").disabled = true;
 
-    $("cameraBtn").textContent = "📷 دوربین";
-
-    $("micBtn").textContent = "🎤 میکروفون";
-
-    $("cameraBtn").classList.remove("off");
-
-    $("micBtn").classList.remove("off");
-
-    $("callStatus").textContent =
-        "تماس پایان یافت.";
+    $("callStatus").textContent = "تماس پایان یافت.";
 
 }
 
 $("endCall").onclick = endCall;
 
 
+/* PAGE PRESENCE */
+
+window.addEventListener("pagehide", () => {
+
+    presenceActive = false;
+
+    const url =
+        `/api/call/${getRoom()}/leave`;
+
+    const blob = new Blob(
+        [JSON.stringify({peer_id: peerId})],
+        {type: "application/json"}
+    );
+
+    navigator.sendBeacon(url, blob);
+
+});
+
+heartbeat();
+
+presenceTimer = setInterval(heartbeat, 2500);
+
 receiveMessages();
 
 setInterval(receiveMessages, 1200);
-
-</script>
-
-</body>
-</html>
