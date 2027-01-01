@@ -1,8 +1,9 @@
 
+<script>
 const $ = id => document.getElementById(id);
 
 let lastMessageId = 0;
-let peerId = crypto.randomUUID();
+const peerId = crypto.randomUUID();
 
 let localStream = null;
 let connections = {};
@@ -15,10 +16,13 @@ let presenceActive = true;
 
 let signalTimer = null;
 let presenceTimer = null;
+let messageTimer = null;
 
 $("name").value =
     localStorage.getItem("online-chat-name") || "";
 
+
+/* USER INFO */
 
 function getName() {
     return $("name").value.trim() || "کاربر";
@@ -52,6 +56,7 @@ function addMessage(m) {
     body.textContent = m.message;
 
     el.append(meta, body);
+
     $("messages").appendChild(el);
     $("messages").scrollTop = $("messages").scrollHeight;
 }
@@ -59,10 +64,11 @@ function addMessage(m) {
 async function receiveMessages() {
     try {
         const r = await fetch(
-            "/api/messages?after=" + lastMessageId
+            "/api/messages?after=" + lastMessageId,
+            {cache: "no-store"}
         );
 
-        if (!r.ok) throw Error();
+        if (!r.ok) throw Error("Message request failed");
 
         const data = await r.json();
 
@@ -72,7 +78,7 @@ async function receiveMessages() {
         });
 
     } catch (e) {
-        console.error(e);
+        console.error("Chat error:", e);
     }
 }
 
@@ -80,6 +86,7 @@ $("chatForm").addEventListener("submit", async e => {
     e.preventDefault();
 
     const message = $("message").value.trim();
+
     if (!message) return;
 
     const name = getName();
@@ -91,24 +98,26 @@ $("chatForm").addEventListener("submit", async e => {
             body: JSON.stringify({name, message})
         });
 
-        if (!r.ok) throw Error();
+        if (!r.ok) throw Error("Message sending failed");
 
         const item = await r.json();
 
         addMessage(item);
+
         lastMessageId = Math.max(lastMessageId, item.id);
 
         $("message").value = "";
 
         localStorage.setItem("online-chat-name", name);
 
-    } catch {
+    } catch (e) {
+        console.error(e);
         alert("ارسال پیام ناموفق بود.");
     }
 });
 
 
-/* PRESENCE */
+/* ONLINE PRESENCE */
 
 async function heartbeat() {
     if (!presenceActive) return;
@@ -126,23 +135,19 @@ async function heartbeat() {
             }
         );
 
-        if (!r.ok) throw Error();
+        if (!r.ok) throw Error("Presence failed");
 
         const data = await r.json();
 
-        const count = data.online;
-
         $("status").textContent =
-            "● " + count + " کاربر آنلاین";
+            "● " + data.online + " کاربر آنلاین";
 
-        if (!callActive) return;
+        if (!callActive || !localStream) return;
 
         for (const peer of data.peers) {
-            if (!localStream) continue;
-
             createPeer(peer.id);
 
-            // فقط یک دستگاه تماس را آغاز می‌کند
+            // فقط یک طرف پیشنهاد تماس را ارسال می‌کند
             if (peerId < peer.id) {
                 await createOffer(peer.id);
             }
@@ -155,17 +160,20 @@ async function heartbeat() {
 
     } catch (e) {
         $("status").textContent = "● اتصال ناموفق";
-        console.error(e);
+        console.error("Presence error:", e);
     }
 }
 
 
-/* WEBRTC */
+/* WEBRTC CONNECTION */
 
 function createPeer(target) {
-
     if (connections[target]) {
         return connections[target];
+    }
+
+    if (!localStream) {
+        throw Error("Camera is not active");
     }
 
     const pc = new RTCPeerConnection({
@@ -187,13 +195,15 @@ function createPeer(target) {
             sendSignal(
                 target,
                 "candidate",
-                event.candidate
-            );
+                event.candidate.toJSON()
+            ).catch(console.error);
         }
     };
 
     pc.ontrack = event => {
         $("remoteVideo").srcObject = event.streams[0];
+
+        $("remoteVideo").play().catch(console.error);
 
         $("callStatus").textContent =
             "تماس تصویری برقرار شد.";
@@ -207,12 +217,12 @@ function createPeer(target) {
                 "تماس تصویری برقرار است.";
         }
 
-        if (state === "failed") {
+        else if (state === "failed") {
             $("callStatus").textContent =
-                "اتصال ناموفق؛ ممکن است TURN لازم باشد.";
+                "اتصال ناموفق؛ احتمالاً TURN لازم است.";
         }
 
-        if (state === "disconnected") {
+        else if (state === "disconnected") {
             $("callStatus").textContent =
                 "ارتباط تصویری ناپایدار است.";
         }
@@ -222,8 +232,9 @@ function createPeer(target) {
 }
 
 
-async function sendSignal(target, type, data) {
+/* SIGNALING */
 
+async function sendSignal(target, type, data) {
     const r = await fetch(
         `/api/call/${getRoom()}/signal`,
         {
@@ -245,7 +256,6 @@ async function sendSignal(target, type, data) {
 
 
 async function createOffer(target) {
-
     if (offered.has(target)) return;
 
     const pc = createPeer(target);
@@ -262,7 +272,7 @@ async function createOffer(target) {
         await sendSignal(
             target,
             "offer",
-            pc.localDescription
+            pc.localDescription.toJSON()
         );
 
         $("callStatus").textContent =
@@ -270,13 +280,12 @@ async function createOffer(target) {
 
     } catch (e) {
         offered.delete(target);
-        console.error(e);
+        console.error("Offer error:", e);
     }
 }
 
 
 async function flushCandidates(target) {
-
     const pc = connections[target];
 
     if (!pc || !pc.remoteDescription) return;
@@ -291,27 +300,21 @@ async function flushCandidates(target) {
                 new RTCIceCandidate(candidate)
             );
         } catch (e) {
-            console.error(e);
+            console.error("ICE error:", e);
         }
     }
 }
 
 
 async function handleSignal(signal) {
-
     const target = signal.from;
 
     const pc = createPeer(target);
 
     if (signal.type === "offer") {
+        if (pc.signalingState !== "stable") return;
 
-        if (pc.signalingState !== "stable") {
-            return;
-        }
-
-        await pc.setRemoteDescription(
-            new RTCSessionDescription(signal.data)
-        );
+        await pc.setRemoteDescription(signal.data);
 
         await flushCandidates(target);
 
@@ -322,80 +325,70 @@ async function handleSignal(signal) {
         await sendSignal(
             target,
             "answer",
-            pc.localDescription
+            pc.localDescription.toJSON()
         );
+
+        $("callStatus").textContent =
+            "در حال پاسخ به تماس...";
     }
 
     else if (signal.type === "answer") {
+        if (pc.signalingState !== "have-local-offer") return;
 
-        if (pc.signalingState !== "have-local-offer") {
-            return;
-        }
-
-        await pc.setRemoteDescription(
-            new RTCSessionDescription(signal.data)
-        );
+        await pc.setRemoteDescription(signal.data);
 
         await flushCandidates(target);
     }
 
     else if (signal.type === "candidate") {
-
         if (pc.remoteDescription) {
-
             await pc.addIceCandidate(
                 new RTCIceCandidate(signal.data)
             );
-
         } else {
-
             candidateQueues[target].push(signal.data);
-
         }
     }
 }
 
 
 async function pollSignals() {
-
     if (!callActive) return;
 
     try {
-
         const r = await fetch(
-            `/api/call/${getRoom()}/signal?peer_id=${encodeURIComponent(peerId)}&after=${signalAfter}`
+            `/api/call/${getRoom()}/signal?peer_id=${encodeURIComponent(peerId)}&after=${signalAfter}`,
+            {cache: "no-store"}
         );
 
-        if (!r.ok) throw Error();
+        if (!r.ok) throw Error("Signal request failed");
 
         const data = await r.json();
 
         for (const signal of data.signals) {
+            signalAfter = Math.max(signalAfter, signal.id);
 
-            signalAfter = Math.max(
-                signalAfter,
-                signal.id
-            );
-
-            await handleSignal(signal);
+            try {
+                await handleSignal(signal);
+            } catch (e) {
+                console.error("Signal handling error:", e);
+            }
         }
 
     } catch (e) {
-        console.error(e);
+        console.error("Signal polling error:", e);
     }
 }
 
 
-/* START CALL */
+/* START VIDEO CALL */
 
 $("startCall").onclick = async () => {
-
     if (callActive) return;
 
     try {
-
         $("callStatus").textContent =
-            "در حال دریافت مجوز دوربین...";
+            "در حال فعال‌سازی دوربین و میکروفون...";
 
         localStream =
             await navigator.mediaDevices.getUserMedia({
@@ -405,6 +398,8 @@ $("startCall").onclick = async () => {
 
         $("localVideo").srcObject = localStream;
 
+        $("localVideo").play().catch(console.error);
+
         callActive = true;
 
         $("startCall").disabled = true;
@@ -413,63 +408,75 @@ $("startCall").onclick = async () => {
         $("micBtn").disabled = false;
 
         $("callStatus").textContent =
-            "دوربین فعال است؛ در انتظار طرف مقابل...";
+            "دوربین فعال است؛ در انتظار نفر دوم...";
 
+        // حضور را بلافاصله به‌روزرسانی کن
         await heartbeat();
 
-        signalTimer = setInterval(pollSignals, 700);
+        // دریافت سیگنال‌ها
+        signalTimer = setInterval(pollSignals, 500);
 
     } catch (e) {
+        console.error("Camera error:", e);
 
-        console.error(e);
+        if (localStream) {
+            localStream.getTracks().forEach(t => t.stop());
+            localStream = null;
+        }
 
         alert(
-            "دسترسی دوربین یا میکروفون ممکن نیست. مجوزهای مرورگر را بررسی کن."
+            "دسترسی دوربین یا میکروفون ناموفق بود. مجوزهای مرورگر را بررسی کن."
         );
 
+        $("callStatus").textContent =
+            "فعال‌سازی دوربین ناموفق بود.";
     }
 };
 
 
-/* CAMERA */
+/* CAMERA CONTROL */
 
 $("cameraBtn").onclick = () => {
-
     if (!localStream) return;
 
     const track = localStream.getVideoTracks()[0];
+
+    if (!track) return;
 
     track.enabled = !track.enabled;
 
     $("cameraBtn").textContent =
         track.enabled ? "📷 دوربین" : "🚫 دوربین خاموش";
-
 };
 
 
-/* MICROPHONE */
+/* MICROPHONE CONTROL */
 
 $("micBtn").onclick = () => {
-
     if (!localStream) return;
 
     const track = localStream.getAudioTracks()[0];
+
+    if (!track) return;
 
     track.enabled = !track.enabled;
 
     $("micBtn").textContent =
         track.enabled ? "🎤 میکروفون" : "🔇 میکروفون خاموش";
-
 };
 
 
 /* END CALL */
 
 async function endCall() {
-
     callActive = false;
 
     clearInterval(signalTimer);
+    signalTimer = null;
+
+    const oldStream = localStream;
+
+    localStream = null;
 
     Object.values(connections).forEach(pc => pc.close());
 
@@ -477,11 +484,9 @@ async function endCall() {
     offered.clear();
     candidateQueues = {};
 
-    if (localStream) {
-        localStream.getTracks().forEach(track => track.stop());
+    if (oldStream) {
+        oldStream.getTracks().forEach(track => track.stop());
     }
-
-    localStream = null;
 
     $("localVideo").srcObject = null;
     $("remoteVideo").srcObject = null;
@@ -491,8 +496,10 @@ async function endCall() {
     $("cameraBtn").disabled = true;
     $("micBtn").disabled = true;
 
-    $("callStatus").textContent = "تماس پایان یافت.";
+    $("cameraBtn").textContent = "📷 دوربین";
+    $("micBtn").textContent = "🎤 میکروفون";
 
+    $("callStatus").textContent = "تماس پایان یافت.";
 }
 
 $("endCall").onclick = endCall;
@@ -501,11 +508,12 @@ $("endCall").onclick = endCall;
 /* PAGE PRESENCE */
 
 window.addEventListener("pagehide", () => {
-
     presenceActive = false;
 
-    const url =
-        `/api/call/${getRoom()}/leave`;
+    clearInterval(presenceTimer);
+    clearInterval(signalTimer);
+
+    const url = `/api/call/${getRoom()}/leave`;
 
     const blob = new Blob(
         [JSON.stringify({peer_id: peerId})],
@@ -514,7 +522,13 @@ window.addEventListener("pagehide", () => {
 
     navigator.sendBeacon(url, blob);
 
+    if (localStream) {
+        localStream.getTracks().forEach(track => track.stop());
+    }
 });
+
+
+/* INITIALIZE */
 
 heartbeat();
 
@@ -522,4 +536,6 @@ presenceTimer = setInterval(heartbeat, 2500);
 
 receiveMessages();
 
-setInterval(receiveMessages, 1200);
+messageTimer = setInterval(receiveMessages, 1200);
+
+</script>
