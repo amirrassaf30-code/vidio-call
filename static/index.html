@@ -3,371 +3,637 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#090e1b">
-<title>Connect | Private Messenger</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local WiFi Chat</title>
 <style>
-:root{--bg:#090e1b;--panel:#101a2b;--panel2:#152238;--border:#263650;--text:#edf3ff;--muted:#8798b2;--green:#55e6ad}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Tahoma,Arial,sans-serif;min-height:100vh}
-button,input{font:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}
-.auth{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 0%,#16483c55,transparent 55%),var(--bg)}
-.auth-card{width:100%;max-width:410px;padding:34px;background:var(--panel);border:1px solid var(--border);border-radius:23px;box-shadow:0 25px 90px #0008;animation:appear .6s ease}
-.logo{width:55px;height:55px;border-radius:17px;display:grid;place-items:center;background:#16483c;color:var(--green);font-size:28px;margin-bottom:24px}
-.auth-card h1{font-size:25px;margin:0 0 9px}
-.subtitle{font-size:13px;color:var(--muted);line-height:2}
-.field{margin-top:19px}.field label{display:block;font-size:12px;margin-bottom:9px;color:#c4d0e3}
-input{width:100%;padding:14px;background:#0a1322;border:1px solid var(--border);border-radius:11px;color:white;outline:none;transition:.2s}
-input:focus{border-color:var(--green);box-shadow:0 0 0 3px #55e6ad16}
-.primary{width:100%;border:0;padding:14px;margin-top:22px;border-radius:11px;background:var(--green);color:#06251a;font-weight:bold;transition:.2s}
-.primary:hover{background:#82f5c7;transform:translateY(-2px)}
-.switch{margin-top:20px;text-align:center;color:var(--muted);font-size:12px}
-.switch button{background:none;border:0;color:var(--green);font-weight:bold}
-.error{font-size:12px;color:#ff8799;margin-top:13px;min-height:18px}
-#app{display:none;min-height:100vh}
-.layout{max-width:1250px;margin:auto;min-height:100vh;display:grid;grid-template-columns:340px 1fr;border-left:1px solid var(--border);border-right:1px solid var(--border)}
-.sidebar{background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;min-height:100vh}
-.top{padding:22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
-.brand{display:flex;align-items:center;gap:12px}
-.brand-icon{width:39px;height:39px;background:#16483c;color:var(--green);border-radius:12px;display:grid;place-items:center;font-size:21px}
-.brand strong{font-size:16px}.brand small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
-.online-dot{width:8px;height:8px;background:var(--green);border-radius:50%;display:inline-block;box-shadow:0 0 12px var(--green)}
-.add-box{padding:17px;border-bottom:1px solid var(--border)}
-.add-box h3{font-size:13px;margin:0 0 12px}
-.add-row{display:flex;gap:7px}.add-row input{min-width:0}
-.add-row button{border:0;background:var(--green);color:#06251a;border-radius:10px;padding:0 14px;font-weight:bold}
-.section-title{color:var(--muted);font-size:11px;padding:20px 18px 9px}
-.contacts{overflow:auto;flex:1;padding:0 9px}
-.contact{width:100%;display:flex;align-items:center;gap:12px;padding:13px 10px;border:0;background:transparent;color:var(--text);text-align:right;border-radius:12px;transition:.2s}
-.contact:hover,.contact.active{background:var(--panel2)}
-.avatar{flex-shrink:0;width:43px;height:43px;border-radius:14px;display:grid;place-items:center;background:#1b3c39;color:var(--green);font-weight:bold;font-size:16px}
-.contact-info{min-width:0;flex:1}.contact-info strong{font-size:13px;display:block}
-.contact-info small{display:block;color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:6px}
-.empty-list{text-align:center;color:var(--muted);font-size:12px;padding:35px 10px}
-.profile{padding:17px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px}
-.profile-info{flex:1;min-width:0}.profile-info strong{font-size:12px;display:block}.profile-info small{font-size:10px;color:var(--muted)}
-.logout{border:1px solid #573443;background:#291c2a;color:#ff91a5;border-radius:9px;padding:9px 11px;font-size:11px}
-.main{display:flex;flex-direction:column;min-width:0;height:100vh;background:radial-gradient(ellipse at 50% 50%,#142d3540,transparent 65%)}
-.chat-head{min-height:75px;padding:15px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
-.chat-head strong{font-size:14px}.chat-head small{display:block;color:var(--muted);font-size:10px;margin-top:5px}
-.messages{flex:1;overflow-y:auto;padding:25px;display:flex;flex-direction:column;gap:14px}
-.welcome{margin:auto;text-align:center;color:var(--muted);line-height:2.3;font-size:13px;max-width:280px}
-.welcome-icon{width:76px;height:76px;margin:0 auto 18px;display:grid;place-items:center;background:#16483c;color:var(--green);border-radius:25px;font-size:34px;animation:float 3s ease-in-out infinite}
-.message{max-width:min(75%,540px);align-self:flex-start;padding:12px 15px;background:#17263c;border:1px solid #2a3c55;border-radius:16px 16px 16px 4px;animation:messageIn .3s ease;overflow-wrap:anywhere}
-.message.mine{align-self:flex-end;background:#174438;border-color:#286c55;border-radius:16px 16px 4px 16px}
-.message p{margin:0;font-size:13px;line-height:1.9;white-space:pre-wrap}
-.message time{display:block;font-size:9px;color:#a6b7c8;margin-top:7px}
-.file{display:flex;align-items:center;gap:10px;padding:11px;background:#0d1929;border-radius:10px}
-.file-icon{font-size:22px}.file-info{min-width:0;flex:1}
-.file-info strong{font-size:11px;display:block;overflow-wrap:anywhere}
-.file-info small{font-size:10px;color:var(--muted)}
-.file a{color:var(--green);font-size:10px;text-decoration:none}
-.composer{padding:15px 20px 19px;border-top:1px solid var(--border)}
-.compose{display:flex;gap:9px;align-items:center;background:#101b2c;border:1px solid var(--border);border-radius:15px;padding:7px}
-.compose input{border:0;background:transparent;box-shadow:none!important;flex:1}
-.attach{border:0;background:#253650;color:#dce8f7;border-radius:10px;padding:11px}
-.send{border:0;background:var(--green);color:#06251a;border-radius:10px;padding:11px 17px;font-weight:bold}
-.compose-hint{font-size:10px;color:var(--muted);padding:9px 5px 0}
-#fileInput{display:none}
-.mobile-back{display:none}
-.toast{position:fixed;bottom:25px;left:50%;transform:translate(-50%,20px);background:#20334b;border:1px solid #3b526f;color:white;padding:13px 19px;border-radius:12px;font-size:12px;opacity:0;pointer-events:none;transition:.3s;z-index:10}
-.toast.show{opacity:1;transform:translate(-50%,0)}
-@keyframes appear{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
-@keyframes messageIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
-@keyframes float{50%{transform:translateY(-7px)}}
-@media(max-width:700px){
-.layout{display:block;border:0}.sidebar{min-height:100vh}
-.main{display:none;height:100dvh}
-body.chat-open .sidebar{display:none}
-body.chat-open .main{display:flex}
-.mobile-back{display:block;border:0;background:#253650;color:white;border-radius:9px;padding:9px 12px}
-.messages{padding:15px}.message{max-width:90%}.auth-card{padding:25px}
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap');
+
+:root {
+    --bg: #090e19;
+    --panel: #111a2b;
+    --panel2: #18243a;
+    --border: rgba(255,255,255,.08);
+    --text: #f1f5ff;
+    --muted: #91a0ba;
+    --accent: #6c7cff;
+    --accent2: #23c9a5;
+}
+* { box-sizing:border-box; }
+body {
+    margin:0;
+    min-height:100vh;
+    background:radial-gradient(circle at 10% 10%,#1b2850 0,transparent 35%),var(--bg);
+    color:var(--text);
+    font-family:'Vazirmatn',sans-serif;
+}
+button,input { font:inherit; }
+button { cursor:pointer; }
+.app {
+    width:min(1180px,96%);
+    height:min(850px,94vh);
+    min-height:550px;
+    margin:3vh auto;
+    display:flex;
+    overflow:hidden;
+    border:1px solid var(--border);
+    border-radius:25px;
+    background:rgba(13,21,36,.92);
+    box-shadow:0 25px 90px #0008;
+    animation:appear .5s ease;
+}
+@keyframes appear {
+    from { opacity:0;transform:translateY(15px); }
+    to { opacity:1;transform:translateY(0); }
+}
+.sidebar {
+    width:340px;
+    flex-shrink:0;
+    background:rgba(17,26,43,.95);
+    border-left:1px solid var(--border);
+    display:flex;
+    flex-direction:column;
+}
+.brand {
+    padding:24px;
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+.logo {
+    width:46px;height:46px;
+    border-radius:15px;
+    background:linear-gradient(135deg,#687cff,#24c7a4);
+    display:grid;place-items:center;
+    font-size:22px;
+    box-shadow:0 8px 25px #687cff55;
+}
+.brand h2 { font-size:17px;margin:0; }
+.brand p { font-size:11px;color:var(--muted);margin:3px 0 0; }
+.profile {
+    margin:0 16px 18px;
+    padding:14px;
+    border-radius:17px;
+    background:var(--panel2);
+    display:flex;align-items:center;gap:12px;
+}
+.avatar {
+    width:43px;height:43px;border-radius:50%;
+    display:grid;place-items:center;
+    background:linear-gradient(135deg,#677aff,#23c9a5);
+    font-weight:800;
+}
+.profile-info { flex:1;min-width:0; }
+.profile-info strong { display:block;font-size:13px; }
+.profile-info small { color:var(--muted);font-size:11px; }
+.logout {
+    border:0;background:transparent;color:#ff8293;
+    font-size:12px;padding:8px;
+}
+.section-head {
+    display:flex;align-items:center;justify-content:space-between;
+    padding:10px 20px;
+}
+.section-head h3 { font-size:13px;margin:0; }
+.add {
+    width:31px;height:31px;border:0;border-radius:10px;
+    background:#687cff22;color:#aab6ff;font-size:20px;
+}
+.search {
+    margin:8px 16px 12px;
+    padding:11px 13px;
+    border:1px solid var(--border);
+    border-radius:12px;
+    background:#0c1424;
+    color:white;outline:none;width:calc(100% - 32px);
+}
+.conversations { overflow:auto;flex:1;padding:0 10px; }
+.chat-item {
+    display:flex;gap:12px;align-items:center;
+    padding:13px 11px;border-radius:14px;
+    cursor:pointer;transition:.2s;
+}
+.chat-item:hover,.chat-item.active { background:#ffffff0c; }
+.chat-item .avatar { width:42px;height:42px;flex-shrink:0; }
+.chat-info { flex:1;min-width:0; }
+.chat-info strong { font-size:13px;display:block; }
+.chat-info small { color:var(--muted);font-size:11px; }
+.empty-list { text-align:center;color:var(--muted);font-size:12px;padding:30px 10px; }
+.main { flex:1;display:flex;flex-direction:column;min-width:0; }
+.welcome {
+    flex:1;display:flex;align-items:center;justify-content:center;
+    text-align:center;padding:25px;
+}
+.welcome-icon {
+    margin:auto auto 18px;width:85px;height:85px;
+    border-radius:28px;background:linear-gradient(135deg,#687cff33,#23c9a533);
+    display:grid;place-items:center;font-size:37px;
+    animation:float 3s ease-in-out infinite;
+}
+@keyframes float { 50% { transform:translateY(-9px); } }
+.welcome h2 { font-size:21px; }
+.welcome p { color:var(--muted);font-size:13px;line-height:2; }
+.chat-view { display:none;flex:1;flex-direction:column;min-height:0; }
+.chat-header {
+    padding:17px 22px;border-bottom:1px solid var(--border);
+    display:flex;align-items:center;gap:12px;
+}
+.chat-header .avatar { width:42px;height:42px; }
+.chat-header strong { font-size:14px; }
+.chat-header small { display:block;color:var(--muted);font-size:11px; }
+.messages {
+    flex:1;overflow:auto;padding:22px;
+    display:flex;flex-direction:column;gap:12px;
+}
+.message {
+    max-width:min(75%,520px);
+    padding:12px 15px;border-radius:17px;
+    background:var(--panel2);
+    align-self:flex-start;
+    overflow-wrap:anywhere;
+    animation:msg .2s ease;
+}
+@keyframes msg { from { opacity:0;transform:translateY(6px); } to { opacity:1;transform:none; } }
+.message.mine {
+    align-self:flex-end;
+    background:linear-gradient(135deg,#596df0,#5260c7);
+    border-bottom-right-radius:5px;
+}
+.message.theirs { border-bottom-left-radius:5px; }
+.message .meta {
+    display:flex;justify-content:space-between;gap:15px;
+    font-size:10px;color:#d0d6e9;margin-top:7px;
+}
+.file-link { color:#d8e1ff;text-decoration:none; }
+.composer {
+    display:flex;gap:10px;padding:16px 20px;
+    border-top:1px solid var(--border);
+}
+.composer input {
+    flex:1;min-width:0;padding:13px 15px;
+    background:#0c1424;border:1px solid var(--border);
+    border-radius:14px;color:white;outline:none;
+}
+.action {
+    border:0;border-radius:13px;padding:0 16px;
+    background:var(--accent);color:white;
+    transition:.2s;
+}
+.action:hover { transform:translateY(-2px);filter:brightness(1.12); }
+.attach { background:#25334e; }
+.auth-screen {
+    position:fixed;inset:0;z-index:10;
+    display:flex;align-items:center;justify-content:center;
+    padding:18px;background:#080e1af5;
+}
+.auth-card {
+    width:min(420px,100%);padding:30px;
+    background:var(--panel);border:1px solid var(--border);
+    border-radius:24px;box-shadow:0 25px 80px #0008;
+    animation:appear .4s ease;
+}
+.auth-logo {
+    width:60px;height:60px;margin:0 auto 17px;
+    border-radius:19px;background:linear-gradient(135deg,#687cff,#23c9a5);
+    display:grid;place-items:center;font-size:27px;
+}
+.auth-card h1 { text-align:center;font-size:21px;margin:0; }
+.auth-card>p { text-align:center;color:var(--muted);font-size:12px;line-height:2; }
+.auth-card label { display:block;font-size:12px;margin:16px 0 7px; }
+.auth-card input {
+    width:100%;padding:13px;background:#0b1424;
+    border:1px solid var(--border);border-radius:12px;
+    color:white;outline:none;
+}
+.auth-card input:focus,.composer input:focus { border-color:#687cff; }
+.primary {
+    width:100%;border:0;border-radius:12px;padding:13px;
+    background:linear-gradient(120deg,#687cff,#5264e5);
+    color:white;margin-top:17px;font-weight:700;
+}
+.switch {
+    width:100%;border:0;background:transparent;
+    color:#aab6ff;margin-top:14px;font-size:12px;
+}
+.error { color:#ff899a;font-size:12px;min-height:20px;margin-top:9px; }
+.toast {
+    position:fixed;bottom:22px;left:50%;
+    transform:translateX(-50%) translateY(20px);
+    padding:12px 18px;border-radius:12px;
+    background:#263650;color:white;font-size:12px;
+    opacity:0;pointer-events:none;transition:.25s;z-index:30;
+}
+.toast.show { opacity:1;transform:translateX(-50%) translateY(0); }
+@media(max-width:700px) {
+    .app { width:100%;height:100dvh;min-height:0;margin:0;border-radius:0; }
+    .sidebar { width:110px; }
+    .brand { padding:13px;justify-content:center; }
+    .brand>div:last-child,.profile-info,.logout,.search,.section-head h3,.chat-info small { display:none; }
+    .profile { margin:5px;justify-content:center;padding:9px; }
+    .section-head { justify-content:center;padding:8px; }
+    .chat-item { justify-content:center;padding:10px 2px; }
+    .chat-info { display:none; }
+    .conversations { padding:0 5px; }
+    .messages { padding:13px; }
+    .composer { padding:10px;gap:6px; }
+    .action { padding:0 11px; }
+    .message { max-width:90%; }
 }
 </style>
 </head>
 <body>
 
-<section class="auth" id="auth">
-<div class="auth-card">
-<div class="logo">✦</div>
-<h1 id="authTitle">به Connect خوش آمدید</h1>
-<div class="subtitle" id="authSubtitle">با کد اختصاصی خود وارد پیام‌رسان شوید.</div>
-<div id="registerName" class="field" style="display:none">
-<label>نام نمایشی</label><input id="nameInput" maxlength="24" placeholder="نام شما">
-</div>
-<div class="field">
-<label>کد اختصاصی ۱۰ رقمی</label>
-<input id="codeInput" inputmode="numeric" maxlength="10" placeholder="مثلاً 4829173056" autocomplete="off" dir="ltr">
-</div>
-<button class="primary" id="authButton">ورود به حساب</button>
-<div class="error" id="authError"></div>
-<div class="switch"><span id="switchText">حساب ندارید؟</span><button id="switchButton">ثبت‌نام کنید</button></div>
-</div>
-</section>
+<div class="auth-screen" id="authScreen">
+    <div class="auth-card">
+        <div class="auth-logo">✉</div>
+        <h1>Local WiFi Chat</h1>
+        <p id="authDescription">برای ساخت حساب، نام و کد ده‌رقمی انتخابی خود را وارد کنید.</p>
 
-<section id="app">
-<div class="layout">
-<aside class="sidebar">
-<div class="top">
-<div class="brand"><div class="brand-icon">✦</div><div><strong>Connect</strong><small>PRIVATE MESSENGER</small></div></div>
-<span class="online-dot"></span>
+        <div id="nameField">
+            <label>نام نمایشی</label>
+            <input id="nameInput" maxlength="24" placeholder="نام شما">
+        </div>
+
+        <label>کد اختصاصی ۱۰ رقمی</label>
+        <input id="codeInput" inputmode="numeric" maxlength="10" placeholder="مثلاً ۱۲۳۴۵۶۷۸۹۰">
+
+        <button class="primary" id="authButton" onclick="authenticate()">ساخت حساب</button>
+        <button class="switch" id="switchButton" onclick="switchAuth()">قبلاً حساب ساخته‌ام؟ ورود</button>
+        <div class="error" id="authError"></div>
+    </div>
 </div>
-<div class="add-box">
-<h3>شروع گفت‌وگوی جدید</h3>
-<div class="add-row"><input id="targetCode" maxlength="10" inputmode="numeric" placeholder="کد ۱۰ رقمی مخاطب" dir="ltr"><button id="addButton">+</button></div>
+
+<div class="app">
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="logo">✉</div>
+            <div>
+                <h2>Local WiFi Chat</h2>
+                <p>پیام‌رسان خصوصی</p>
+            </div>
+        </div>
+
+        <div class="profile">
+            <div class="avatar" id="profileAvatar">U</div>
+            <div class="profile-info">
+                <strong id="profileName">کاربر</strong>
+                <small>حساب فعال</small>
+            </div>
+            <button class="logout" onclick="logout()">خروج</button>
+        </div>
+
+        <div class="section-head">
+            <h3>گفتگوها</h3>
+            <button class="add" onclick="newConversation()">+</button>
+        </div>
+
+        <input class="search" id="searchInput" placeholder="جستجوی گفتگو..." oninput="filterChats()">
+        <div class="conversations" id="conversationList">
+            <div class="empty-list">هنوز گفتگویی ندارید</div>
+        </div>
+    </aside>
+
+    <main class="main">
+        <div class="welcome" id="welcome">
+            <div>
+                <div class="welcome-icon">✉</div>
+                <h2>به پیام‌رسان خوش آمدید</h2>
+                <p>برای شروع گفتگو روی علامت + بزنید و کد ده‌رقمی مخاطب را وارد کنید.</p>
+            </div>
+        </div>
+
+        <section class="chat-view" id="chatView">
+            <header class="chat-header">
+                <div class="avatar" id="chatAvatar">U</div>
+                <div>
+                    <strong id="chatName">مخاطب</strong>
+                    <small>گفتگوی خصوصی</small>
+                </div>
+            </header>
+
+            <div class="messages" id="messages"></div>
+
+            <div class="composer">
+                <input id="messageInput" placeholder="پیام خود را بنویسید..." onkeydown="if(event.key==='Enter')sendMessage()">
+                <button class="action attach" onclick="document.getElementById('fileInput').click()">📎</button>
+                <input type="file" id="fileInput" hidden onchange="sendFile()">
+                <button class="action" onclick="sendMessage()">ارسال</button>
+            </div>
+        </section>
+    </main>
 </div>
-<div class="section-title">گفت‌وگوهای شما</div>
-<div class="contacts" id="contacts"><div class="empty-list">هنوز گفت‌وگویی ندارید.</div></div>
-<div class="profile">
-<div class="avatar" id="myAvatar">U</div>
-<div class="profile-info"><strong id="myName">کاربر</strong><small>حساب شخصی شما</small></div>
-<button class="logout" id="logoutButton">خروج</button>
-</div>
-</aside>
-<main class="main">
-<div class="chat-head">
-<button class="mobile-back" id="backButton">بازگشت</button>
-<div class="avatar" id="chatAvatar">✦</div>
-<div><strong id="chatName">Connect</strong><small id="chatSubtitle">گفت‌وگوی خصوصی</small></div>
-</div>
-<div class="messages" id="messages">
-<div class="welcome"><div class="welcome-icon">✦</div><strong>به Connect خوش آمدید</strong><div>یک مخاطب انتخاب کنید و گفت‌وگوی خصوصی خود را شروع کنید.</div></div>
-</div>
-<div class="composer">
-<form class="compose" id="messageForm">
-<input id="messageInput" maxlength="10000" placeholder="پیام خود را بنویسید..." autocomplete="off" dir="auto">
-<button type="button" class="attach" id="attachButton">📎</button>
-<button type="submit" class="send" id="sendButton">ارسال</button>
-</form>
-<input type="file" id="fileInput">
-<div class="compose-hint">پیام‌های شما فقط برای اعضای این گفت‌وگو نمایش داده می‌شوند.</div>
-</div>
-</main>
-</div>
-</section>
+
 <div class="toast" id="toast"></div>
 
 <script>
-"use strict";
-const $=id=>document.getElementById(id);
-let registerMode=false;
-let currentConversation=null;
-let currentUser=null;
-let lastMessageId=0;
-let polling=null;
-let conversationPolling=null;
-let loadingMessages=false;
-let sending=false;
-let loadedIds=new Set();
+let user = null;
+let authMode = "register";
+let activeConversation = null;
+let lastMessageId = 0;
+let pollTimer = null;
+let conversations = [];
 
-function toast(text){
- const el=$("toast");el.textContent=text;el.classList.add("show");
- setTimeout(()=>el.classList.remove("show"),2600);
+const $ = id => document.getElementById(id);
+
+async function api(url, options = {}) {
+    const response = await fetch(url, {
+        credentials: "same-origin",
+        ...options,
+        headers: {
+            ...(options.body instanceof FormData ? {} : {"Content-Type":"application/json"}),
+            ...(options.headers || {})
+        }
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(data.error || "خطا در ارتباط با سرور");
+    }
+
+    return data;
 }
 
-async function api(url,options={}){
- const response=await fetch(url,{
-  credentials:"same-origin",...options,
-  headers:{
-   ...(options.body instanceof FormData?{}:{"Content-Type":"application/json"}),
-   ...options.headers
-  }
- });
- const data=await response.json().catch(()=>({}));
- if(!response.ok)throw Error(data.error||"خطا در ارتباط با سرور");
- return data;
+function toast(message) {
+    $("toast").textContent = message;
+    $("toast").classList.add("show");
+    setTimeout(() => $("toast").classList.remove("show"), 2600);
 }
 
-function setAuthMode(register){
- registerMode=register;
- $("registerName").style.display=register?"block":"none";
- $("authTitle").textContent=register?"ساخت حساب جدید":"به Connect خوش آمدید";
- $("authSubtitle").textContent=register?"یک کد اختصاصی ۱۰ رقمی انتخاب کنید.":"با کد اختصاصی خود وارد پیام‌رسان شوید.";
- $("authButton").textContent=register?"ثبت‌نام":"ورود به حساب";
- $("switchText").textContent=register?"قبلاً حساب دارید؟":"حساب ندارید؟";
- $("switchButton").textContent=register?"وارد شوید":"ثبت‌نام کنید";
- $("authError").textContent="";
-}
-$("switchButton").onclick=()=>setAuthMode(!registerMode);
-$("codeInput").addEventListener("input",()=>{$("codeInput").value=$("codeInput").value.replace(/\D/g,"").slice(0,10)});
-$("targetCode").addEventListener("input",()=>{$("targetCode").value=$("targetCode").value.replace(/\D/g,"").slice(0,10)});
+function switchAuth() {
+    authMode = authMode === "register" ? "login" : "register";
 
-$("authButton").onclick=async()=>{
- const code=$("codeInput").value,name=$("nameInput").value.trim();
- if(!/^\d{10}$/.test(code)){$("authError").textContent="کد باید دقیقاً ۱۰ رقم باشد.";return}
- if(registerMode&&!name){$("authError").textContent="نام خود را وارد کنید.";return}
- $("authButton").disabled=true;$("authError").textContent="در حال بررسی...";
- try{
-  const result=await api(registerMode?"/api/register":"/api/login",{method:"POST",body:JSON.stringify({code,name})});
-  currentUser=result.user;
-  await showApp();
- }catch(e){$("authError").textContent=e.message}
- finally{$("authButton").disabled=false}
-};
-
-async function showApp(){
- $("auth").style.display="none";$("app").style.display="block";
- $("myName").textContent=currentUser.name;
- $("myAvatar").textContent=currentUser.name.slice(0,1).toUpperCase();
- await loadConversations();
- clearInterval(conversationPolling);
- conversationPolling=setInterval(loadConversations,5000);
+    $("nameField").style.display = authMode === "register" ? "block" : "none";
+    $("authButton").textContent = authMode === "register" ? "ساخت حساب" : "ورود به حساب";
+    $("switchButton").textContent = authMode === "register"
+        ? "قبلاً حساب ساخته‌ام؟ ورود"
+        : "حساب ندارم؟ ثبت‌نام";
+    $("authDescription").textContent = authMode === "register"
+        ? "نام و کد ده‌رقمی خود را برای ساخت حساب وارد کنید."
+        : "کد اختصاصی ده‌رقمی خود را وارد کنید.";
+    $("authError").textContent = "";
 }
 
-async function loadConversations(){
- try{
-  const data=await api("/api/conversations"),box=$("contacts");
-  box.replaceChildren();
-  if(!data.conversations.length){
-   const empty=document.createElement("div");empty.className="empty-list";empty.textContent="هنوز گفت‌وگویی ندارید.";box.appendChild(empty);return;
-  }
-  data.conversations.forEach(c=>{
-   const button=document.createElement("button");
-   button.className="contact"+(c.id===currentConversation?" active":"");
-   const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=c.name.slice(0,1).toUpperCase();
-   const info=document.createElement("div");info.className="contact-info";
-   const name=document.createElement("strong");name.textContent=c.name;
-   const last=document.createElement("small");last.textContent=c.last_type==="file"?"📎 فایل":(c.last_message||"شروع گفت‌وگو");
-   info.append(name,last);button.append(avatar,info);
-   button.onclick=()=>openConversation(c.id,c.name);
-   box.appendChild(button);
-  });
- }catch(e){console.error(e)}
+async function authenticate() {
+    const code = $("codeInput").value.trim();
+    const name = $("nameInput").value.trim();
+
+    $("authError").textContent = "";
+
+    if (!/^[0-9]{10}$/.test(code)) {
+        $("authError").textContent = "کد باید دقیقاً ۱۰ رقم باشد.";
+        return;
+    }
+
+    try {
+        const result = await api(
+            authMode === "register" ? "/api/register" : "/api/login",
+            {
+                method:"POST",
+                body:JSON.stringify({code,name})
+            }
+        );
+
+        user = result.user;
+        $("authScreen").style.display = "none";
+        renderUser();
+        await loadConversations();
+        toast("ورود موفقیت‌آمیز بود");
+    } catch (error) {
+        $("authError").textContent = error.message;
+    }
 }
 
-async function addContact(){
- const code=$("targetCode").value.trim();
- if(!/^\d{10}$/.test(code)){toast("کد باید ۱۰ رقم باشد.");return}
- $("addButton").disabled=true;
- try{
-  const data=await api("/api/conversations",{method:"POST",body:JSON.stringify({code})});
-  $("targetCode").value="";
-  await loadConversations();
-  await openConversation(data.id,data.name);
- }catch(e){toast(e.message)}
- finally{$("addButton").disabled=false}
-}
-$("addButton").onclick=addContact;
-$("targetCode").onkeydown=e=>{if(e.key==="Enter")addContact()};
-
-async function openConversation(id,name){
- if(currentConversation!==id){
-  currentConversation=id;lastMessageId=0;loadedIds.clear();
-  $("messages").replaceChildren();
- }
- $("chatName").textContent=name;
- $("chatAvatar").textContent=name.slice(0,1).toUpperCase();
- $("chatSubtitle").textContent="گفت‌وگوی خصوصی";
- document.body.classList.add("chat-open");
- await loadMessages();
- clearInterval(polling);
- polling=setInterval(loadMessages,1400);
- await loadConversations();
+function renderUser() {
+    $("profileName").textContent = user.name;
+    $("profileAvatar").textContent = user.name.charAt(0);
 }
 
-async function loadMessages(){
- if(!currentConversation||loadingMessages)return;
- loadingMessages=true;
- const requestedConversation=currentConversation;
- try{
-  const data=await api("/api/messages/"+encodeURIComponent(requestedConversation)+"?after="+lastMessageId);
-  if(requestedConversation!==currentConversation)return;
-  data.messages.forEach(m=>{
-   if(loadedIds.has(m.id))return;
-   loadedIds.add(m.id);
-   lastMessageId=Math.max(lastMessageId,m.id);
-   renderMessage(m);
-  });
- }catch(e){console.error(e)}
- finally{loadingMessages=false}
+async function logout() {
+    try {
+        await api("/api/logout", {method:"POST"});
+    } catch {}
+
+    clearInterval(pollTimer);
+    user = null;
+    activeConversation = null;
+    $("authScreen").style.display = "flex";
+    $("welcome").style.display = "flex";
+    $("chatView").style.display = "none";
+    $("codeInput").value = "";
+    $("nameInput").value = "";
+    toast("از حساب خارج شدید");
 }
 
-function renderMessage(m){
- $("messages").querySelector(".welcome")?.remove();
- const el=document.createElement("article");
- el.className="message";
- if(m.sender_id===currentUser.id)el.classList.add("mine");
+async function newConversation() {
+    const code = prompt("کد ده‌رقمی مخاطب را وارد کنید:");
 
- if(m.type==="file"){
-  const file=document.createElement("div");file.className="file";
-  const icon=document.createElement("div");icon.className="file-icon";icon.textContent="📄";
-  const info=document.createElement("div");info.className="file-info";
-  const title=document.createElement("strong");title.textContent=m.filename;
-  const size=document.createElement("small");size.textContent=formatSize(m.file_size);
-  info.append(title,size);
-  const link=document.createElement("a");link.href="/api/files/"+encodeURIComponent(m.file_id);link.textContent="دریافت";
-  file.append(icon,info,link);el.appendChild(file);
- }else{
-  const text=document.createElement("p");text.textContent=m.body;text.dir="auto";el.appendChild(text);
- }
- const time=document.createElement("time");time.textContent=m.sender_name+" · "+m.time;
- el.appendChild(time);$("messages").appendChild(el);
- $("messages").scrollTop=$("messages").scrollHeight;
+    if (!code) return;
+
+    if (!/^[0-9]{10}$/.test(code)) {
+        toast("کد باید ۱۰ رقم باشد");
+        return;
+    }
+
+    try {
+        const result = await api("/api/conversations", {
+            method:"POST",
+            body:JSON.stringify({code})
+        });
+
+        await loadConversations();
+        await openConversation(result.id,result.name);
+        toast("گفتگو آماده است");
+    } catch (error) {
+        toast(error.message);
+    }
 }
 
-function formatSize(size){
- if(!size)return "";
- if(size<1024)return size+" B";
- if(size<1048576)return (size/1024).toFixed(1)+" KB";
- return (size/1048576).toFixed(2)+" MB";
+async function loadConversations() {
+    try {
+        const data = await api("/api/conversations");
+        conversations = data.conversations || [];
+        renderConversations();
+    } catch (error) {
+        console.error(error);
+    }
 }
 
-$("messageForm").onsubmit=async e=>{
- e.preventDefault();
- const message=$("messageInput").value.trim();
- if(!message||!currentConversation||sending)return;
- sending=true;$("sendButton").disabled=true;
- try{
-  await api("/api/messages/"+encodeURIComponent(currentConversation),{method:"POST",body:JSON.stringify({message})});
-  $("messageInput").value="";
-  await loadMessages();await loadConversations();
- }catch(e){toast(e.message)}
- finally{sending=false;$("sendButton").disabled=false;$("messageInput").focus()}
-};
+function renderConversations() {
+    const list = $("conversationList");
+    list.innerHTML = "";
 
-$("attachButton").onclick=()=>{
- if(!currentConversation){toast("ابتدا یک گفت‌وگو انتخاب کنید.");return}
- $("fileInput").click();
-};
+    if (!conversations.length) {
+        list.innerHTML = '<div class="empty-list">هنوز گفتگویی ندارید</div>';
+        return;
+    }
 
-$("fileInput").onchange=async()=>{
- const file=$("fileInput").files[0];if(!file)return;
- if(file.size>25*1024*1024){toast("حداکثر حجم فایل ۲۵ مگابایت است.");$("fileInput").value="";return}
- const conversation=currentConversation;
- const form=new FormData();form.append("file",file);
- $("attachButton").disabled=true;
- try{
-  await api("/api/files/"+encodeURIComponent(conversation),{method:"POST",body:form});
-  toast("فایل ارسال شد.");
-  if(currentConversation===conversation)await loadMessages();
-  await loadConversations();
- }catch(e){toast(e.message)}
- finally{$("attachButton").disabled=false;$("fileInput").value=""}
-};
+    conversations.forEach(chat => {
+        const item = document.createElement("div");
+        item.className = "chat-item" + (chat.id === activeConversation ? " active" : "");
+        item.dataset.name = chat.name.toLowerCase();
 
-$("backButton").onclick=()=>{
- document.body.classList.remove("chat-open");
- clearInterval(polling);currentConversation=null;
-};
+        const avatar = document.createElement("div");
+        avatar.className = "avatar";
+        avatar.textContent = chat.name.charAt(0);
 
-$("logoutButton").onclick=async()=>{
- if(!confirm("از حساب خود خارج می‌شوید؟"))return;
- try{
-  await api("/api/logout",{method:"POST",body:"{}"});
-  clearInterval(polling);clearInterval(conversationPolling);location.reload();
- }catch(e){toast(e.message)}
-};
+        const info = document.createElement("div");
+        info.className = "chat-info";
 
-async function initialize(){
- try{
-  const data=await api("/api/me");
-  if(data.logged_in){
-   currentUser=data.user;
-   await showApp();
-  }
- }catch(e){console.error(e)}
+        const strong = document.createElement("strong");
+        strong.textContent = chat.name;
+
+        const small = document.createElement("small");
+        small.textContent = chat.last_type === "file"
+            ? "📎 فایل"
+            : (chat.last_message || "شروع گفتگو");
+
+        info.append(strong,small);
+        item.append(avatar,info);
+        item.onclick = () => openConversation(chat.id,chat.name);
+        list.appendChild(item);
+    });
 }
-initialize();
+
+function filterChats() {
+    const value = $("searchInput").value.trim().toLowerCase();
+
+    document.querySelectorAll(".chat-item").forEach(item => {
+        item.style.display = item.dataset.name.includes(value) ? "flex" : "none";
+    });
+}
+
+async function openConversation(id,name) {
+    activeConversation = id;
+    lastMessageId = 0;
+
+    $("welcome").style.display = "none";
+    $("chatView").style.display = "flex";
+    $("chatName").textContent = name;
+    $("chatAvatar").textContent = name.charAt(0);
+    $("messages").innerHTML = "";
+
+    renderConversations();
+    await loadMessages(true);
+
+    clearInterval(pollTimer);
+    pollTimer = setInterval(() => loadMessages(false),2500);
+}
+
+async function loadMessages(initial) {
+    if (!activeConversation) return;
+
+    try {
+        const data = await api(
+            `/api/messages/${activeConversation}?after=${lastMessageId}`
+        );
+
+        const box = $("messages");
+        const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 100;
+
+        for (const msg of data.messages) {
+            lastMessageId = Math.max(lastMessageId,msg.id);
+
+            const el = document.createElement("div");
+            el.className = "message " + (
+                msg.sender_id === user.id ? "mine" : "theirs"
+            );
+
+            if (msg.type === "file") {
+                const link = document.createElement("a");
+                link.className = "file-link";
+                link.href = "/api/files/" + encodeURIComponent(msg.file_id);
+                link.textContent = "📎 " + msg.filename;
+                link.download = msg.filename;
+                el.appendChild(link);
+            } else {
+                el.textContent = msg.body || "";
+            }
+
+            const meta = document.createElement("div");
+            meta.className = "meta";
+
+            const sender = document.createElement("span");
+            sender.textContent = msg.sender_id === user.id ? "شما" : msg.sender_name;
+
+            const time = document.createElement("span");
+            time.textContent = msg.time;
+
+            meta.append(sender,time);
+            el.appendChild(meta);
+            box.appendChild(el);
+        }
+
+        if (initial || nearBottom) {
+            box.scrollTop = box.scrollHeight;
+        }
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+async function sendMessage() {
+    const input = $("messageInput");
+    const message = input.value.trim();
+
+    if (!message || !activeConversation) return;
+
+    input.value = "";
+
+    try {
+        await api("/api/messages/" + activeConversation, {
+            method:"POST",
+            body:JSON.stringify({message})
+        });
+
+        await loadMessages(false);
+        await loadConversations();
+    } catch (error) {
+        toast(error.message);
+        input.value = message;
+    }
+}
+
+async function sendFile() {
+    const input = $("fileInput");
+    const file = input.files[0];
+
+    if (!file || !activeConversation) return;
+
+    const form = new FormData();
+    form.append("file",file);
+
+    try {
+        await api("/api/files/" + activeConversation, {
+            method:"POST",
+            body:form
+        });
+
+        toast("فایل ارسال شد");
+        await loadMessages(false);
+        await loadConversations();
+    } catch (error) {
+        toast(error.message);
+    }
+
+    input.value = "";
+}
+
+async function start() {
+    try {
+        const data = await api("/api/me");
+
+        if (data.logged_in) {
+            user = data.user;
+            $("authScreen").style.display = "none";
+            renderUser();
+            await loadConversations();
+        }
+    } catch {
+        $("authScreen").style.display = "flex";
+    }
+}
+
+start();
 </script>
 </body>
 </html>
